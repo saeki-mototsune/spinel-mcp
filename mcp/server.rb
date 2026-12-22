@@ -105,7 +105,13 @@ module MCP
 
     def initialize(name:, version: DEFAULT_VERSION, title: nil, description: nil, website_url: nil,
                    instructions: nil, tools: [], prompts: [], resources: [], server_context: nil,
-                   capabilities: nil)
+                   capabilities: nil, validate_tool_call_arguments: true)
+      # As ruby-sdk's Configuration, which takes only true or false.
+      unless validate_tool_call_arguments == true || validate_tool_call_arguments == false
+        raise ArgumentError, "validate_tool_call_arguments must be a boolean"
+      end
+
+      @validate_tool_call_arguments = validate_tool_call_arguments == true
       @name = name
       @version = version
       @title = title
@@ -484,7 +490,23 @@ module MCP
       missing = tool.mcp_required.reject { |k| args.key?(k) }
       return mcp_tool_error("Missing required arguments: " + missing.join(", ")) unless missing.empty?
 
+      if @validate_tool_call_arguments
+        errors = Tool::Schema.errors(mcp_schema_for_validation(tool), args.to_h)
+        return mcp_tool_error("Invalid arguments: " + errors.join(", ")) unless errors.empty?
+      end
+
       mcp_run_tool(tool, tool_name, args)
+    end
+
+    # The advertised input schema without its root `$schema`: ruby-sdk
+    # checks arguments as 2020-12 whatever dialect the schema names.
+    def mcp_schema_for_validation(tool)
+      schema = J.obj(tool.mcp_definition["inputSchema"])
+      return schema unless schema.key?("$schema")
+
+      copy = J.empty_hash
+      schema.each { |k, v| copy[k] = v unless k == "$schema" }
+      copy
     end
 
     # A RequestError the tool raises (ResourceNotFoundError, say) is

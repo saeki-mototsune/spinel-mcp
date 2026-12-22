@@ -15,6 +15,7 @@ module MCP
   # not dispatch to the class there.
   class Tool
     MAX_LENGTH_OF_NAME = 128
+    SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
     class << self
       def tool_name(value = nil)
@@ -130,18 +131,17 @@ module MCP
 
       def mcp_input_schema
         stored = @input_schema
-        return stored unless stored.nil?
-
-        h = J.empty_hash
-        h["type"] = "object"
-        h
+        stored.nil? ? mcp_schema(nil, nil) : stored
       end
 
+      # The wire form as ruby-sdk: the dialect first, then the given keys,
+      # then the root type.
       def mcp_schema(properties, required)
         h = J.empty_hash
-        h["type"] = "object"
+        h["$schema"] = SCHEMA_DIALECT
         h["properties"] = StringKeys.value(properties) unless properties.nil?
         h["required"] = StringKeys.value(required) unless required.nil?
+        h["type"] = "object"
         h
       end
     end

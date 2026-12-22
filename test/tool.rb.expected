@@ -1,8 +1,8 @@
-{"name":"echo_tool","description":"Echoes the message","inputSchema":{"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
+{"name":"echo_tool","description":"Echoes the message","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
 custom.name-1
-{"name":"add","description":"adds","inputSchema":{"type":"object"}}
-{"name":"full_tool","title":"Full","description":"everything","inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["a","b"]}}},"outputSchema":{"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]},"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false,"title":"F"},"_meta":{"vendor":{"level":2}}}
-{"name":"defined","title":"T","description":"d","inputSchema":{"type":"object","properties":{"q":{"type":"string"}},"required":["q"]},"outputSchema":{"type":"object","properties":{"r":{"type":"string"}}},"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":true,"readOnlyHint":false},"_meta":{"k":"v"}}
+{"name":"add","description":"adds","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}
+{"name":"full_tool","title":"Full","description":"everything","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"kind":{"type":"string","enum":["a","b"]}},"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"n":{"type":"integer"}},"required":["n"],"type":"object"},"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false,"title":"F"},"_meta":{"vendor":{"level":2}}}
+{"name":"defined","title":"T","description":"d","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"required":["q"],"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"r":{"type":"string"}},"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":true,"readOnlyHint":false},"_meta":{"k":"v"}}
 message
 0
 full_tool
@@ -29,15 +29,15 @@ add
 {"content":[{"type":"text","text":"echo m"}],"isError":false}
 {"content":[{"text":"2","type":"text"}],"isError":false}
 first
-{"name":"first","inputSchema":{"type":"object"}}
+{"name":"first","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}
 {"content":[{"text":"1st","type":"text"}],"isError":false}
 0
 echo_tool
-{"name":"echo_tool","description":"Echoes the message","inputSchema":{"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
+{"name":"echo_tool","description":"Echoes the message","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
 {"content":[{"type":"text","text":"echo x"}],"isError":false}
 1
 second
-{"name":"second","inputSchema":{"type":"object"}}
+{"name":"second","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}
 {"content":[{"text":"2nd","type":"text"}],"isError":false}
 0
 {"content":[{"text":"1st","type":"text"}],"isError":false}

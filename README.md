@@ -250,6 +250,29 @@ SpinelHttp::Server.new(McpHandler.new(mcp), port: 8080).run
 This is a sketch: authentication, `Origin` checks and the rest of the HTTP
 side are up to the application.
 
+`handle_json` keeps nothing of a request on the server, so the handler threads
+may share one `MCP::Server`. Its `server_context` is fixed at `Server.new` and
+read-only: there is no writer, and a tool cannot tell which request it is
+answering. When the answer depends on who is asking (a bearer token naming an
+organization, say), build the server for that caller. Building one is cheap
+(a few Hashes), so a server per request is fine; or keep one per organization
+and build it the first time that organization is seen.
+
+```ruby
+def build_server(org_id)
+  server = MCP::Server.new(name: "my_server", server_context: { "org_id" => org_id },
+                           capabilities: { "tools" => {} })
+  server.define_tool(name: "list_projects", input_schema: { "properties" => {} }) do |args, server_context|
+    org = MCP::J.int(MCP::J.obj(server_context)["org_id"])
+    MCP::Tool::Response.new([{ "type" => "text", "text" => "projects of org " + org.to_s }])
+  end
+  server
+end
+
+# In the handler, after the bearer token was checked and mapped to an org id:
+answer = build_server(org_id).handle_json(request.body)
+```
+
 ## Differences from ruby-sdk
 
 - A tool is `call(args, server_context)`, both positional, not
@@ -273,8 +296,8 @@ side are up to the application.
   advertised, and only missing required arguments are reported.
 - The stdio transport has no cap on the size of a line and no quiet Ctrl-C
   handling.
-- The stdio transport calls `set_encoding("UTF-8")` on the streams it is
-  given.
+- The stdio transport sets UTF-8 on `$stdin` and `$stdout` when it serves
+  them; a stream passed as `input:` or `output:` keeps its encoding.
 
 Not included: the client, OAuth, Streamable HTTP sessions and SSE, tasks,
 skills, apps, elicitation, sampling, roots, completions, progress,

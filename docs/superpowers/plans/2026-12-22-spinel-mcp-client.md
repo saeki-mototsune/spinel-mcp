@@ -23,16 +23,27 @@
 
 ## Transport interface (fixed here; Tasks 2 and 3 implement it)
 
+As upstream, the transport performs the `initialize` handshake in its own
+`connect`; `MCP::Client#connect` delegates to it, and `server_info`,
+`protocol_version` and `connected?` read the transport's. (Task 1 replaced the
+three-method block that stood here: upstream's transports differ.)
+
 ```ruby
-transport.send_request(request: Hash) -> Hash   # the JSON-RPC response whose "id" matches request["id"];
-                                                # server→client requests that arrive meanwhile are answered by the
-                                                # transport (ping → {} result; anything else → -32601 Method not found);
-                                                # server notifications are dropped; raises MCP::Client::RequestHandlerError
-                                                # (upstream's name/fields) on transport failure / timeout.
+transport.connect(client_info: nil, protocol_version: nil, capabilities: {}) -> Hash
+    # InitializeResult; cached: a second call returns it without I/O. Built with
+    # MCP::Client::Wire.initialize_request / .initialize_result / .initialized_notification;
+    # failures raise MCP::Client::RequestHandlerError (Wire's messages), a modern version ArgumentError.
+transport.server_info -> Hash or nil          # nil before connect and after close
+transport.protocol_version -> String or nil   # server_info["protocolVersion"]
+transport.connected? -> true/false
+transport.send_request(request: Hash) -> Hash # the response whose "id" matches (MCP::Client::Wire.answers?);
+    # a server ping meanwhile is answered (Wire.pong); notifications skipped; other server requests:
+    # stdio skips them (upstream Stdio), HTTP answers Wire.method_not_found (upstream HTTP);
+    # transport failure / EOF / timeout / bad frame -> RequestHandlerError (upstream messages).
 transport.send_notification(notification: Hash) -> nil
 transport.close -> nil
 ```
-(Match upstream's keyword names; if upstream's transports differ, follow upstream and update this block in Task 1's commit.)
+The comments in `mcp/client.rb` and `mcp/client/wire.rb` carry the details.
 
 ## Review Focus
 

@@ -6,7 +6,7 @@
 # spin.toml publishes.
 #
 # usage: ruby script/check-standalone [--self-test]
-ALLOWED = %w[json].freeze
+ALLOWED = %w[json securerandom].freeze
 
 # The offences in `files` (relative paths under root), as "file:line: text".
 def offences(root, files)

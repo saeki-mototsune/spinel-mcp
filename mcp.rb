@@ -1,4 +1,4 @@
-# mcp -- the server half of the official MCP Ruby SDK, for Spinel (and CRuby).
+# mcp -- the official MCP Ruby SDK (server, and client over the legacy lifecycle), for Spinel (and CRuby).
 require "json"
 
 module MCP
@@ -15,3 +15,4 @@ require_relative "mcp/server_session"
 require_relative "mcp/prompt"
 require_relative "mcp/resource"
 require_relative "mcp/stdio_transport"
+require_relative "mcp/client"

@@ -1,0 +1,125 @@
+-- before connect
+false
+server_info: null
+protocol_version: null
+-- connect
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+> {"jsonrpc":"2.0","method":"notifications/initialized"}
+connect: {"protocolVersion":"2025-11-25","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"clienttest","version":"9.9"},"instructions":"使い方: ask"}
+true
+server_info: {"protocolVersion":"2025-11-25","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"clienttest","version":"9.9"},"instructions":"使い方: ask"}
+protocol_version: "2025-11-25"
+server_capabilities: {"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}}
+instructions: "使い方: ask"
+connect again: {"protocolVersion":"2025-11-25","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"clienttest","version":"9.9"},"instructions":"使い方: ask"}
+-- ping
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+ping: {}
+-- tools
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+["echo_tool",null,"Echoes the message",{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"echoed":{"type":"string"}},"type":"object"},{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true},null]
+["boom","Boom!","Always fails",{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},null,null,null]
+["plain",null,null,{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},null,null,null]
+["raiser",null,null,{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},null,null,null]
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+4
+next_cursor: null
+meta: null
+-- tools in two pages
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+echo_tool
+next_cursor: "page-2"
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"page-2"}}
+boom,plain,raiser
+next_cursor: null
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"page-2"}}
+echo_tool,boom,plain,raiser
+-- a server that repeats its cursor
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"again"}}
+echo_tool,echo_tool
+-- a server with endless cursors
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"page-1"}}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"page-2"}}
+PaginationLimitError: Server returned more than 3 pages; pass a larger `max_pages:` to `MCP::Client.new` if this is expected.
+ArgumentError: max_pages must be a positive Integer
+-- call_tool
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo_tool","arguments":{"message":"日本語テキスト 🍣"}}}
+by name: {"jsonrpc":"2.0","id":"<id>","result":{"content":[{"type":"text","text":"echo 日本語テキスト 🍣"}],"isError":false,"structuredContent":{"echoed":"日本語テキスト 🍣"}}}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"plain"}}
+by tool: {"jsonrpc":"2.0","id":"<id>","result":{"content":[{"type":"text","text":"plain"}],"isError":false}}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"boom","arguments":{}}}
+isError: {"jsonrpc":"2.0","id":"<id>","result":{"content":[{"type":"text","text":"失敗しました"}],"isError":true}}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo_tool","arguments":{"message":"鍵","n":[1,2.5,null,true]}}}
+string keys: {"jsonrpc":"2.0","id":"<id>","result":{"content":[{"type":"text","text":"echo 鍵"}],"isError":false,"structuredContent":{"echoed":"鍵"}}}
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"missing","arguments":{"a":1}}}
+ServerError: Invalid params code=-32602 data="Tool not found: missing"
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"raiser"}}
+ServerError: Internal error code=-32603 data="Internal error calling tool raiser"
+ArgumentError: Either `name:` or `tool:` must be provided.
+-- prompts
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list"}
+prompts: [{"name":"greeting","description":"Greets someone","arguments":[{"name":"name","description":"who to greet","required":true}]}]
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list"}
+list_prompts: 1
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/get","params":{"name":"greeting","arguments":{"name":"太郎"}}}
+get_prompt: {"description":"greeting","messages":[{"role":"user","content":{"text":"こんにちは、太郎","type":"text"}}]}
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/get","params":{"name":"missing"}}
+ServerError: Prompt not found missing code=-32602 data="Prompt not found missing"
+-- resources
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list"}
+resources: [{"uri":"file:///readme","name":"readme","title":"説明書","mimeType":"text/markdown"}]
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list"}
+list_resources: 1
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/read","params":{"uri":"file:///readme"}}
+read_resource: [{"uri":"file:///readme","mimeType":"text/markdown","text":"# 読んでね file:///readme"}]
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list"}
+resource_templates: []
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list"}
+templates: [{"uriTemplate":"file:///{path}","name":"files"}]
+next_cursor: null
+meta: {"k":"v"}
+-- a server ping and a notification ahead of the answer
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+< {"jsonrpc":"2.0","id":7,"result":{}}
+< {"jsonrpc":"2.0","id":8,"result":{}}
+ping: {}
+-- an answer to another id ahead of the answer
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+ping: {}
+-- only an answer to an id the client never sent
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+RequestHandlerError: Server process closed stdout unexpectedly {"method":"ping","params":null} internal_error
+-- answers the client cannot use
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+ValidationError: Response validation failed: missing or invalid `result`
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/get","params":{"name":"greeting"}}
+ValidationError: Response validation failed: missing or invalid `result`
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/read","params":{"uri":"file:///readme"}}
+no result: []
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+ServerError: Server returned a malformed JSON-RPC error object code=null data=null
+-- connect failures
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"roots":{"listChanged":true}},"clientInfo":{"name":"mine","version":"1.0"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version "1999-01-01" {"method":"initialize"}
+false
+server_info: null
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: Internal error
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: malformed JSON-RPC error object
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: missing result in response
+ArgumentError: protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+> {"jsonrpc":"2.0","method":"notifications/initialized"}
+connect: {"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"clienttest","version":"9.9"},"instructions":"使い方: ask"}
+protocol_version: "2025-03-26"
+-- close
+false
+server_info: null
+stderr:
+MCP tool raiser raised RuntimeError: secret

@@ -170,7 +170,7 @@ module MCP
       # ruby-sdk would have compiled. That is the pattern as written when
       # its regexp parser cannot read it, and the rewritten one when it can.
       def self.compile_error(pattern)
-        rewritten = ecma(pattern)
+        rewritten = ecma(pattern, false)
         message = engine_error(rewritten)
         return String.new if message.empty?
 
@@ -189,8 +189,7 @@ module MCP
         else
           message = written
         end
-        # Spinel's engine lacks some Unicode properties CRuby has.
-        return String.new if message.empty? || message.include?("is not supported")
+        return String.new if message.empty?
 
         cut = message.index(": /")
         cut.nil? ? message : message[0, cut].to_s + ": /" + quoted(source) + "/"
@@ -342,8 +341,7 @@ module MCP
       # The engine messages for names ruby-sdk accepts: it only scans a
       # `patternProperties` name for ECMA-262 syntax.
       SCANNED_ONLY = ["target of repeat operator", "upper is smaller than lower", "invalid pattern in look-behind",
-                      "invalid backref", "undefined name", "empty range in char class", "empty char-class",
-                      "is not supported"]
+                      "invalid backref", "undefined name", "empty range in char class", "empty char-class"]
 
       def self.bad_name?(name)
         message = engine_error(name)

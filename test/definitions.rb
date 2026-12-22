@@ -147,7 +147,7 @@ puts "-- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schem
 show_error do
   MCP::Tool.define(name: "s", input_schema: {
     "$ref": "#/$defs/missing",
-    properties: { a: { "$ref": "#nope" }, b: { pattern: "(?<=\\b)a" }, c: { pattern: "\\p{Greek}\\p{L}" } },
+    properties: { a: { "$ref": "#nope" }, b: { pattern: "(?<=\\b)a" }, c: { pattern: "\\p{L}" } },
     patternProperties: { "*" => {}, "(?<=a+)b" => {} },
     const: { pattern: "(" }, default: { pattern: "(" }, examples: [{ pattern: "(" }]
   })

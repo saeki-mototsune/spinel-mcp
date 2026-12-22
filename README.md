@@ -386,9 +386,8 @@ answer = build_server(org_id).handle_json(request.body)
   does not change the dialect. (`format` is not checked on arguments by either.)
   At definition, a wrong-shaped value of a keyword not listed above (`title: 5`,
   say) is accepted, where ruby-sdk refuses it.
-- Where ruby-sdk fails while validating arguments (and answers `-32603`), the
-  call goes on: a `$ref` that leads nowhere (`#/$defs/missing`) checks nothing,
-  and a number too large for a Float (`1e400`) is simply not an `integer`.
+- A number too large for a Float (`1e400`) is simply not an `integer`, where
+  ruby-sdk fails while validating arguments (and answers `-32603`).
 - A `$ref` cycle that does not move into the value (`{"$ref": "#"}`, two
   `$defs` naming each other), or more than 50 `$ref`s in a row, checks nothing
   at that point, so under `not` it reads as a match; ruby-sdk recurses until
@@ -403,23 +402,26 @@ answer = build_server(org_id).handle_json(request.body)
   in ruby-sdk.
 - Regular expressions (`pattern` and `patternProperties` names) are Ruby's,
   rewritten for ECMA-262's `^`, `$`, `.`, `\s` and `\b`; a lookbehind holding
-  `$` is only approximated.
+  `$` is only approximated, and in a lookbehind `\b` and `\B` are the
+  engine's (not ASCII).
   - Syntax Ruby has and ECMA-262 does not (`(?i)`, `(?>...)`, `a++`, `(?#...)`,
     `\A`, `\z`, `\Z`, `\h`, `\a`, `\e`, `[[:alpha:]]`, `[a&&b]`, ...) is
     accepted here, with Ruby's meaning; ruby-sdk refuses the schema.
   - The names `[a-\d]` and `\u{110000}` are refused here and accepted by
     ruby-sdk.
   - Spinel's engine differs from CRuby's. Under Spinel some patterns CRuby
-    refuses are accepted (broken `\c`, `\C-` and `\M-` escapes, an unknown
-    `\p{...}` or a Unicode property the engine lacks), and a name `[]` or
-    `[^]` is refused.
+    refuses are accepted (broken `\c`, `\C-` and `\M-` escapes), and a name
+    `[]` or `[^]` is refused. A Unicode property the engine lacks (Spinel
+    2026.11.29 has no scripts: `\p{Hiragana}`, `\p{Han}`, `\p{Greek}`, ...),
+    in a `pattern` or a `patternProperties` name, refuses the schema at
+    definition, where ruby-sdk accepts it; for a `pattern` the reason is the
+    engine's (`character property {Greek} is not supported`), as it is for an
+    unknown `\p{...}`, which CRuby words otherwise.
   - The rewriting of `.`, `$`, `^`, `\s` and `\S` also applies right after
     `\C-`: `\C-.` matches something else than in ruby-sdk (`"\u000e"` is
     valid there and not here); `\C-\s`, `\C-\S` and `\c\s` are accepted here
     and refused by ruby-sdk; under CRuby `\C-$` and `\C-^` are refused, which
     ruby-sdk accepts.
-  - A pattern that was accepted but does not compile is ignored when
-    validating.
   - The message for a `pattern` that does not compile can differ when it is
     broken in unusual ways (an empty class `[]`, a cut-off `\c` or `\M`
     escape, ...).

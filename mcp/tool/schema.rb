@@ -16,8 +16,10 @@ module MCP
     # keyword is ignored, as is a keyword whose value has the wrong shape
     # (README: Differences from ruby-sdk).
     #
-    # `errors` never raises. A `$ref` that cannot be resolved checks
-    # nothing. A `$ref` that does not move into the value is bounded: at one
+    # A `$ref` that cannot be resolved, or a pattern (`pattern`, a
+    # `patternProperties` name) that does not compile, raises when it is
+    # reached, as in json_schemer: `errors!` raises, `errors` reads it as no
+    # errors. A `$ref` that does not move into the value is bounded: at one
     # place in the value, a `$ref` to a target already followed there (a
     # cycle such as `{"$ref": "#"}` or two `$defs` naming each other), or
     # one past MAX_REF_CHAIN in a row, checks nothing -- it passes, so under
@@ -163,7 +165,7 @@ module MCP
         return nil if chain.include?(key) || chain.size >= MAX_REF_CHAIN
 
         target = resolve(key, root)
-        return nil if target.nil?
+        raise ArgumentError, "$ref " + key + " resolves to no schema" if target.nil?
 
         additional = target[1] == true
         longer = chain.dup
@@ -337,6 +339,8 @@ module MCP
 
         obj = J.obj(value)
         node = Node.new(true, String.new, false)
+        # Every name compiles first, as json_schemer, even for an empty object.
+        J.obj(kw).each_key { |pattern| regexp(pattern) }
         J.obj(kw).each do |pattern, sub|
           obj.each do |name, v|
             next unless matches?(pattern, name)
@@ -414,10 +418,10 @@ module MCP
           ok = k == "maxLength" ? c <= 0 : c >= 0
           Node.new(ok, "string length at " + at + " is " + (k == "maxLength" ? "greater" : "less") + " than: " + text(kw), false)
         when "pattern"
-          return nil unless J.shape(kw) == "string" && J.shape(value) == "string"
+          return nil unless J.shape(kw) == "string"
 
-          re = regexp(J.str(kw))
-          return nil if re.nil?
+          re = regexp(J.str(kw)) # compiled whatever the value, as json_schemer
+          return nil unless J.shape(value) == "string"
 
           Node.new(re.match?(J.str(value)), "string at " + at + " does not match pattern: " + J.str(kw), false)
         when "maxItems", "minItems"
@@ -687,17 +691,14 @@ module MCP
         out
       end
 
-      # pattern compiled as upstream's ECMA-262 reading, or nil when it
-      # does not compile.
+      # pattern compiled as upstream's ECMA-262 reading; raises RegexpError
+      # when it does not compile.
       def self.regexp(pattern)
-        Regexp.new(ecma(pattern))
-      rescue RegexpError, StandardError
-        nil
+        Regexp.new(ecma(pattern, true))
       end
 
       def self.matches?(pattern, name)
-        re = regexp(pattern)
-        !re.nil? && re.match?(name)
+        regexp(pattern).match?(name)
       end
 
       SPACE_CHARS = "\t\n\v\f\r\uFEFF \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\u2028\u2029"
@@ -706,8 +707,10 @@ module MCP
       # ruby-sdk's EcmaPattern: `^` and `$` (outside a lookbehind) match only
       # at the ends of the input, `.` matches any character but a line
       # terminator, `\s`/`\S` are ECMA-262's white space, `\b`/`\B` are
-      # ASCII. The rest is copied as written.
-      def self.ecma(pattern)
+      # ASCII. The rest is copied as written. With plain_b_behind, `\b` and
+      # `\B` in a lookbehind are left as written: their ASCII spelling holds
+      # lookarounds, which a lookbehind cannot.
+      def self.ecma(pattern, plain_b_behind)
         chars = pattern.chars
         # UTF-8, not String.new's binary: CRuby knows no `\p{Greek}` in binary.
         out = String.new("")
@@ -724,7 +727,11 @@ module MCP
             if d == "s" || d == "S"
               out << (d == "s" ? "[" : "[^") << SPACE_CHARS << "]"
             elsif in_class == 0 && (d == "b" || d == "B")
-              out << (d == "b" ? ASCII_B : ASCII_NOT_B)
+              if plain_b_behind && behind > 0
+                out << c << d
+              else
+                out << (d == "b" ? ASCII_B : ASCII_NOT_B)
+              end
             elsif d == "c" && i + 2 < n && chars[i + 2] != "\\"
               # the character `\c` takes is not an anchor or a `.`
               out << c << d << chars[i + 2]

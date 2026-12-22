@@ -57,6 +57,21 @@ ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') 
 ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "second".
 ArgumentError: Invalid JSON Schema: value at `/properties/a/$ref` does not match format: uri-reference, value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array
 ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "x".
+-- a broken pattern is quoted as written, or as rewritten when ruby-sdk's parser reads it
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /^a(/"
+"Invalid JSON Schema: unmatched close parenthesis: /a)$/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /(a$/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /a.(/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /\\d{2,1}\\z/"
+accepted
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /a\\/[^\n\r\\u2028\\u2029]{2,1}/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /[\t\n\v\f\r\\uFEFF\\p{Zs}\\u2028\\u2029]{2,1}\\z/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /(?a:\\b)\\/{2,1}/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /^\\S(/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /\\c$(/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /\\u00E9\\/\\u2028\\x01{2,1}/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /a\\uFEFF\\/\\/(/"
+accepted
 -- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schema places
 accepted
 -- depth 64 and 10000 objects at most

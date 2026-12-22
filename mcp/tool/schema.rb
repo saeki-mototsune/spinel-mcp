@@ -1,5 +1,6 @@
 require "json"
 require_relative "../j"
+require_relative "schema_definition"
 
 module MCP
   class Tool
@@ -25,216 +26,6 @@ module MCP
     # starts a new chain and is not bounded.
     module Schema
       MAX_REF_CHAIN = 50
-
-      # The JSON Schema 2020-12 metaschema, restricted to the keywords above
-      # (and `$defs`/`definitions`, which `$ref` reads): the definition-time
-      # check is `errors(METASCHEMA, schema)`, as ruby-sdk's. Shaped as
-      # json_schemer's, which gives the messages and their order: one branch
-      # per vocabulary, so a subschema that is neither an object nor a boolean
-      # is reported eight times, and keywords in the metaschema's order. A
-      # vocabulary with no supported keyword is only its `type`.
-      # `$dynamicRef` to "meta" is written `$ref` to "#". `format` is checked
-      # only against this schema (check_format): of `$ref` and of
-      # `patternProperties` names; a `pattern` is compiled before.
-      METASCHEMA = JSON.parse(<<~'SCHEMA')
-        {
-          "allOf": [
-            { "type": ["object", "boolean"],
-              "properties": {
-                "$ref": { "type": "string", "format": "uri-reference" },
-                "$defs": { "type": "object", "additionalProperties": { "$ref": "#" } } } },
-            { "type": ["object", "boolean"],
-              "properties": {
-                "prefixItems": { "$ref": "#/$defs/schemaArray" },
-                "items": { "$ref": "#" },
-                "additionalProperties": { "$ref": "#" },
-                "properties": { "type": "object", "additionalProperties": { "$ref": "#" } },
-                "patternProperties": { "type": "object", "additionalProperties": { "$ref": "#" }, "format": "regex-names" },
-                "allOf": { "$ref": "#/$defs/schemaArray" },
-                "anyOf": { "$ref": "#/$defs/schemaArray" },
-                "oneOf": { "$ref": "#/$defs/schemaArray" },
-                "not": { "$ref": "#" } } },
-            { "type": ["object", "boolean"] },
-            { "type": ["object", "boolean"],
-              "properties": {
-                "type": { "anyOf": [
-                  { "$ref": "#/$defs/simpleTypes" },
-                  { "type": "array", "items": { "$ref": "#/$defs/simpleTypes" }, "minItems": 1, "uniqueItems": true } ] },
-                "enum": { "type": "array" },
-                "multipleOf": { "type": "number", "exclusiveMinimum": 0 },
-                "maximum": { "type": "number" },
-                "exclusiveMaximum": { "type": "number" },
-                "minimum": { "type": "number" },
-                "exclusiveMinimum": { "type": "number" },
-                "maxLength": { "$ref": "#/$defs/nonNegativeInteger" },
-                "minLength": { "$ref": "#/$defs/nonNegativeInteger" },
-                "pattern": { "type": "string" },
-                "maxItems": { "$ref": "#/$defs/nonNegativeInteger" },
-                "minItems": { "$ref": "#/$defs/nonNegativeInteger" },
-                "uniqueItems": { "type": "boolean" },
-                "maxProperties": { "$ref": "#/$defs/nonNegativeInteger" },
-                "minProperties": { "$ref": "#/$defs/nonNegativeInteger" },
-                "required": { "type": "array", "items": { "type": "string" }, "uniqueItems": true } } },
-            { "type": ["object", "boolean"] },
-            { "type": ["object", "boolean"] },
-            { "type": ["object", "boolean"] }
-          ],
-          "type": ["object", "boolean"],
-          "properties": {
-            "definitions": { "type": "object", "additionalProperties": { "$ref": "#" } }
-          },
-          "$defs": {
-            "schemaArray": { "type": "array", "minItems": 1, "items": { "$ref": "#" } },
-            "nonNegativeInteger": { "type": "integer", "minimum": 0 },
-            "simpleTypes": { "enum": ["array", "boolean", "integer", "null", "number", "object", "string"] }
-          }
-        }
-      SCHEMA
-
-      # ruby-sdk's limits on a tool schema: how deeply its values nest and
-      # how many objects it holds.
-      MAX_SCHEMA_DEPTH = 64
-      MAX_SUBSCHEMA_COUNT = 10_000
-
-      # Why ruby-sdk would refuse schema as a tool's schema, as the texts
-      # after "Invalid JSON Schema: "; empty when it is accepted. In its
-      # order: the limits and same-document references over the whole
-      # document, then the patterns, then the metaschema.
-      def self.definition_errors(schema)
-        message = bounds_error(schema)
-        message = pattern_error(schema) if message.empty?
-        message.empty? ? errors(METASCHEMA, schema) : [message]
-      end
-
-      # The first breach of the limits or of the same-document rule, or "";
-      # the document is walked in ruby-sdk's order (the last member first).
-      def self.bounds_error(schema)
-        nodes = J.empty_array
-        nodes << schema
-        depths = [1]
-        count = 0
-        until nodes.empty?
-          node = nodes.pop
-          depth = depths.pop.to_i
-          return "nesting exceeds the maximum depth of " + MAX_SCHEMA_DEPTH.to_s + "." if depth > MAX_SCHEMA_DEPTH
-
-          case J.shape(node)
-          when "object"
-            count += 1
-            return "document exceeds the maximum of " + MAX_SUBSCHEMA_COUNT.to_s + " subschema objects." if count > MAX_SUBSCHEMA_COUNT
-
-            h = J.obj(node)
-            ["$ref", "$dynamicRef"].each do |k|
-              next unless J.shape(h[k]) == "string"
-
-              ref = J.str(h[k])
-              return "only same-document " + k + " (starting with '#') is supported, got " + inspect_string(ref) + "." unless ref.start_with?("#")
-            end
-            h.each_value do |child|
-              nodes << child
-              depths << depth + 1
-            end
-          when "array"
-            J.array(node).each do |child|
-              nodes << child
-              depths << depth + 1
-            end
-          end
-        end
-        String.new
-      end
-
-      # The keywords under which json_schemer compiles a subschema before
-      # `pattern`, in its order; the value is a subschema, or an Array or an
-      # object of them.
-      SUBSCHEMAS = ["$defs", "definitions", "allOf", "anyOf", "oneOf", "not", "if", "then", "else",
-                    "dependentSchemas", "prefixItems", "items", "contains", "properties",
-                    "patternProperties", "additionalProperties", "propertyNames", "dependencies",
-                    "unevaluatedItems", "unevaluatedProperties"]
-      SUBSCHEMA_LISTS = ["allOf", "anyOf", "oneOf", "prefixItems"]
-      SUBSCHEMA_MAPS = ["$defs", "definitions", "dependentSchemas", "properties", "patternProperties", "dependencies"]
-
-      # The engine's message for the first `pattern` that does not compile,
-      # or "". Only called within the limits, which bound the recursion.
-      def self.pattern_error(schema)
-        return String.new unless J.shape(schema) == "object"
-
-        s = J.obj(schema)
-        SUBSCHEMAS.each do |k|
-          next unless s.key?(k)
-
-          kw = s[k]
-          if SUBSCHEMA_LISTS.include?(k)
-            J.array(kw).each do |sub|
-              message = pattern_error(sub)
-              return message unless message.empty?
-            end
-          elsif SUBSCHEMA_MAPS.include?(k)
-            J.obj(kw).each_value do |sub|
-              message = pattern_error(sub)
-              return message unless message.empty?
-            end
-          else
-            message = pattern_error(kw)
-            return message unless message.empty?
-          end
-        end
-        if J.shape(s["pattern"]) == "string"
-          message = compile_error(J.str(s["pattern"]))
-          return message unless message.empty?
-        end
-        s.key?("contentSchema") ? pattern_error(s["contentSchema"]) : String.new
-      end
-
-      # Why pattern is refused, or "": it compiles neither as written nor as
-      # rewritten (the rewriting of `\b` does not compile in a lookbehind).
-      # Spinel's engine lacks some Unicode properties CRuby has, so those
-      # are not refused.
-      def self.compile_error(pattern)
-        message = engine_error(ecma(pattern))
-        return String.new if message.empty? || engine_error(pattern).empty?
-
-        message.include?("is not supported") ? String.new : message
-      end
-
-      def self.engine_error(source)
-        Regexp.new(source)
-        String.new
-      rescue RegexpError => e
-        e.message.to_s
-      end
-
-      # The engine messages for names ruby-sdk accepts: it only scans a
-      # `patternProperties` name for ECMA-262 syntax.
-      SCANNED_ONLY = ["target of repeat operator", "upper is smaller than lower", "invalid pattern in look-behind",
-                      "invalid backref", "undefined name", "empty range in char class", "empty char-class",
-                      "is not supported"]
-
-      def self.bad_name?(name)
-        message = engine_error(name)
-        !message.empty? && SCANNED_ONLY.none? { |text| message.include?(text) }
-      end
-
-      # The metaschema's `format`s; nil when value passes.
-      def self.check_format(format, value, loc)
-        if format == "uri-reference"
-          return nil unless J.shape(value) == "string"
-          return nil if J.str(value).match?(FRAGMENT_REFERENCE)
-
-          return Node.new(false, "value at " + where(loc) + " does not match format: uri-reference", false)
-        end
-        return nil unless J.shape(value) == "object"
-
-        bad = J.obj(value).keys.count { |name| bad_name?(name) }
-        return nil if bad == 0
-
-        node = Node.new(false, String.new, false)
-        bad.times { node.add(Node.new(false, "value at " + where(loc) + " does not match format: regex", false)) }
-        node
-      end
-
-      # A URI reference that starts with "#" (bounds_error refuses others).
-      FRAGMENT_REFERENCE = /\A#(?:%[0-9A-Fa-f]{2}|[!$&-.0-9:;=@A-Z_a-z~\/?])*\z/
 
       # The checks of one schema or keyword, as json_schemer's Result: valid
       # or not, the message when it is a leaf of the output, the nested
@@ -880,7 +671,8 @@ module MCP
       # ASCII. The rest is copied as written.
       def self.ecma(pattern)
         chars = pattern.chars
-        out = String.new
+        # UTF-8, not String.new's binary: CRuby knows no `\p{Greek}` in binary.
+        out = String.new("")
         groups = [false] # true for a lookbehind
         groups.pop
         behind = 0
@@ -895,6 +687,11 @@ module MCP
               out << (d == "s" ? "[" : "[^") << SPACE_CHARS << "]"
             elsif in_class == 0 && (d == "b" || d == "B")
               out << (d == "b" ? ASCII_B : ASCII_NOT_B)
+            elsif d == "c" && i + 2 < n && chars[i + 2] != "\\"
+              # the character `\c` takes is not an anchor or a `.`
+              out << c << d << chars[i + 2]
+              i += 3
+              next
             elsif (d == "p" || d == "P") && i + 2 < n && chars[i + 2] == "{"
               j = i
               while j < n && chars[j] != "}"

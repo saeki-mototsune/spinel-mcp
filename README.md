@@ -349,9 +349,11 @@ answer = build_server(org_id).handle_json(request.body)
   ruby-sdk checks every keyword. A `pattern` that is not a String raises
   `ArgumentError` here and `TypeError` in ruby-sdk. A `patternProperties`
   name using syntax Ruby has and ECMA-262 does not (`\Z`, `(?i)`, ...) is
-  accepted here. The pattern quoted in the message for a `pattern` with
-  `\b` or `\s` that does not compile differs, and a Unicode property
-  Spinel's engine lacks is not refused under Spinel.
+  accepted here, and a name `[]` or `[^]` is refused under Spinel only. A
+  Unicode property Spinel's engine lacks is not refused under Spinel. For a
+  `pattern` that does not compile, the message can differ when the pattern
+  is broken in unusual ways (an empty class `[]`, a cut-off `\c` or `\M`
+  escape, ...).
 - Annotation hints are read as booleans (`MCP::J.bool`); ruby-sdk
   sends what it was given.
 - `MCP::Server#handle_json` alone keeps no connection state, so it answers a

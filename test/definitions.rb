@@ -133,6 +133,16 @@ puts "-- what ruby-sdk refuses before the metaschema, and by format"
   show_error { MCP::Tool.define(name: "s", input_schema: schema) }
 end
 show_error { MCP::Tool.define(name: "s", output_schema: { items: { "$ref": "x" } }) }
+puts "-- a broken pattern is quoted as written, or as rewritten when ruby-sdk's parser reads it"
+["^a(", "a)$", "(a$", "a.(", "\\d{2,1}$", "^*", "a/.{2,1}", "\\s{2,1}$", "\\b/{2,1}", "^\\S(", "\\c$(", "é/\u2028\u0001{2,1}", "a\uFEFF\\//("].each do |pattern|
+  begin
+    MCP::Tool.define(name: "s", input_schema: { properties: { a: { pattern: pattern } } })
+    puts "accepted"
+  rescue ArgumentError => e
+    puts e.message.inspect
+  end
+end
+show_error { MCP::Tool.define(name: "s", input_schema: { properties: { a: { pattern: "\\c$" } } }) }
 puts "-- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schema places"
 show_error do
   MCP::Tool.define(name: "s", input_schema: {

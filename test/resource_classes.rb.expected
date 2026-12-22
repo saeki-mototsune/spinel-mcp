@@ -1,0 +1,21 @@
+file:///readme
+readme
+{"uri":"file:///readme","name":"readme","title":"説明書","description":"プロジェクトの説明","mimeType":"text/markdown"}
+db://rows
+rows
+{"uri":"db://rows","name":"rows"}
+説明書
+プロジェクトの説明
+text/markdown
+true
+true
+true
+file:///readme
+# 読んでね
+本文
+{"uri":"file:///readme","mimeType":"text/markdown","text":"# 読んでね\n本文"}
+db://rows
+
+{"uri":"db://rows","text":""}
+text/markdown
+true

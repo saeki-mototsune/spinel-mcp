@@ -691,22 +691,10 @@ module MCP
         out
       end
 
-      # Compiled patterns by pattern, seeded with "" (which compiles to //).
-      # The keys are the schemas' own patterns, never a client's values, so
-      # it stays as small as the tools' schemas. Shared by every Server:
-      # under CRuby (whose lock keeps a Hash whole) two threads may both miss
-      # and compile the same pattern, and either Regexp does; matching does
-      # not change a Regexp. A pattern that does not compile is not kept.
-      REGEXPS = { "" => Regexp.new("") }
-
       # pattern compiled as upstream's ECMA-262 reading; raises RegexpError
       # when it does not compile.
       def self.regexp(pattern)
-        return REGEXPS[pattern] if REGEXPS.key?(pattern)
-
-        re = Regexp.new(ecma(pattern, true))
-        REGEXPS[pattern] = re
-        re
+        Regexp.new(ecma(pattern, true))
       end
 
       def self.matches?(pattern, name)

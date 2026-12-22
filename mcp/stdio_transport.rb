@@ -16,8 +16,11 @@ module MCP
         def open
           @open = true
           # A C locale would otherwise read and write US-ASCII under CRuby.
-          @input.set_encoding("UTF-8")
-          @output.set_encoding("UTF-8")
+          # Only the process's own streams are set: an injected stream keeps
+          # its encoding, and under Spinel set_encoding on a slot that holds
+          # a File or a StringIO does not compile.
+          $stdin.set_encoding("UTF-8") if @input.equal?($stdin)
+          $stdout.set_encoding("UTF-8") if @output.equal?($stdout)
           while @open
             line = @input.gets
             break if line.nil?

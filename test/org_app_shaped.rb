@@ -1,6 +1,6 @@
 require "mcp"
 
-# A server shaped like Daicho's: read-only tools over one organization's
+# A server shaped like a production app's: read-only tools over one organization's
 # data, the org fixed in server_context, tools only, String-keyed schemas
 # (the form a port built from parsed JSON writes). One server per org.
 
@@ -12,7 +12,7 @@ end
 
 def build_server(org_id)
   server = MCP::Server.new(
-    name: "daicho", version: "1.0", instructions: INSTRUCTIONS,
+    name: "org-app", version: "1.0", instructions: INSTRUCTIONS,
     server_context: { "org_id" => org_id }, capabilities: { "tools" => {} }
   )
   server.define_tool(

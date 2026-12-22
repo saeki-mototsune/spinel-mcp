@@ -11,9 +11,8 @@ the builder's calls unless marked otherwise.
 A Spinel package that lets a Spinel program expose an MCP (Model Context
 Protocol) server in a few dozen lines, shaped like the official Ruby SDK
 (<https://github.com/modelcontextprotocol/ruby-sdk>, gem `mcp`). It is
-registered in spin-index so the ecosystem can `spin add mcp`, and Daicho
-(saeki-mototsune/Daicho) is meant to replace its own ~1,200-line MCP code
-(`app/lib/daicho/mcp.rb`, `mcp_tools.rb`, the stdio loop in `cli.rb`) with it
+registered in spin-index so the ecosystem can `spin add mcp`, and existing
+Spinel apps with their own hand-written MCP code are meant to move over to it
 later.
 
 ## Goals (v0.1)
@@ -28,8 +27,8 @@ later.
   - `handle_json(text) -> String`: one JSON-RPC message in, the answer's
     JSON text out, `""` when nothing is to be answered (notification, a
     client's response). This is the single integration point for any HTTP
-    layer (spinel-http, CyberTrain) — the same contract as Daicho's
-    `Mcp.reply_to`.
+    layer (such as spinel-http) — the same contract an existing app's
+    hand-written MCP handler uses.
   - Methods answered: `initialize`, `ping`, `tools/list`, `tools/call`,
     `prompts/list`, `prompts/get`, `resources/list`, `resources/read`,
     `resources/templates/list` (empty list), `logging/setLevel`,
@@ -44,8 +43,8 @@ later.
     `"Server does not support prompts (required for prompts/list)"`.
   - Capabilities: ruby-sdk's defaults,
     `{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}}`,
-    unless `Server.new(capabilities:)` gives a Hash (Daicho, on stateless
-    HTTP, passes one without `listChanged`).
+    unless `Server.new(capabilities:)` gives a Hash (a server on stateless
+    HTTP passes one without `listChanged`).
   - Protocol versions (ruby-sdk `Configuration`): the handshake versions are
     `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; the client's
     version is echoed when it is one of them, otherwise `2025-11-25` is
@@ -122,13 +121,13 @@ later.
   streams served.
 - `MCP::ServerContext`-equivalent: the `server_context` given to
   `Server.new(server_context:)` is passed to every tool / prompt call
-  unchanged (Daicho passes its org id this way).
+  unchanged (an app can pass an org id this way).
 - Typed argument access for Spinel: `MCP::Args` wraps the parsed
   `arguments` object and gives `str(key)`, `int(key)`, `float(key)`,
   `bool(key)`, `obj(key)`, `array(key)`, `key?(key)`, `to_h`. Each returns
-  one type on every path (Daicho's `J` rules), so tool bodies never meet a
+  one type on every path (the `J` narrowing rules), so tool bodies never meet a
   poly value.
-- `MCP::J` helpers carry Daicho's narrowing (`J.obj/str/int/...`); user
+- `MCP::J` helpers carry the narrowing (`J.obj/str/int/...`); user
   code uses them to narrow `server_context`.
 - Tests are `spin test` snapshot programs under `test/` (CRuby is the
   oracle) plus an example `examples/stdio` app built in CI.
@@ -151,14 +150,14 @@ objects (`MCP.configure`). Each is a later version if someone needs it.
   for the same definitions (key names, `isError`, capabilities shape).
 - Code that compiles under Spinel only through poly values leaking into
   user code: user tool bodies must get typed values.
-- Depending on CyberTrain or spinel-http: the package has no dependencies.
+- Depending on an HTTP framework such as spinel-http: the package has no dependencies.
 
 ## Constraints
 
 - Spinel AOT: no `eval`, no runtime-computed `define_method`, kwargs splat
   of runtime-keyed hashes is not something to rely on, JSON-parsed values
   are poly and must be narrowed with `case ... when` before typed calls
-  (Daicho `json.rb`, CyberTrain NOTES rules 8/9/11/14/34: one return type
+  (Spinel typing rules: one return type
   per method, `Time` before `Hash/Array` in `case`, distinct method names
   program-wide when signatures differ).
 - Must also run under CRuby (spin test uses CRuby as oracle).
@@ -194,12 +193,12 @@ objects (`MCP.configure`). Each is a later version if someone needs it.
 
 1. **Subset port of ruby-sdk with Spinel-typed arguments (chosen).** Same
    names and wire output as the gem; only `call`'s signature differs.
-   Familiar to Ruby users, Daicho-compatible, publishable as `mcp`.
-2. **Spinel-native API (Daicho style: names + case dispatch).** Least
+   Familiar to Ruby users, compatible with existing apps, publishable as `mcp`.
+2. **Spinel-native API (names + case dispatch).** Least
    compiler risk, but not recognisable as the SDK and would have to be named
    `spinel-mcp`, which the user did not want.
 3. **Full port including client and HTTP transports.** 23k lines upstream;
-   too large for a first release and not needed by Daicho.
+   too large for a first release and not needed by current users.
 
 ## Risks to check first (spike)
 

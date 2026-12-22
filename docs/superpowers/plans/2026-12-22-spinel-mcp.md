@@ -4,7 +4,7 @@
 
 **Goal:** A Spinel package `mcp` (repo saeki-mototsune/spinel-mcp) that ports the server half of the official MCP Ruby SDK: tools, prompts, resources, `handle_json`, and a stdio transport, with the same JSON on the wire.
 
-**Architecture:** `mcp.rb` requires `mcp/*.rb`. `MCP::Server#handle_json(text) -> String` is the one entry point; it parses with stdlib `json`, narrows every parsed value through `MCP::J` (Daicho's narrowing rules), dispatches by method name with `case`, and builds answers as String-keyed Hashes passed to `JSON.generate`. Tool and prompt definitions are classes with a class-level DSL; the server calls them only through `mcp_`-prefixed class methods (see spec "Spike results").
+**Architecture:** `mcp.rb` requires `mcp/*.rb`. `MCP::Server#handle_json(text) -> String` is the one entry point; it parses with stdlib `json`, narrows every parsed value through `MCP::J` (the narrowing rules of an existing Spinel app), dispatches by method name with `case`, and builds answers as String-keyed Hashes passed to `JSON.generate`. Tool and prompt definitions are classes with a class-level DSL; the server calls them only through `mcp_`-prefixed class methods (see spec "Spike results").
 
 **Tech Stack:** Spinel (built from saeki-mototsune/spinel, `spinel 2026.12.21.20494 (cb807c61)` installed at `/usr/local/bin`), `spin test` (snapshot tests, CRuby 3.3 as oracle), stdlib `json` only.
 
@@ -12,14 +12,14 @@
 
 **Upstream reference:** ruby-sdk v1.14.0, commit `bec33774dc702d941448a36717cf9363c8f46744`, checked out at `/tmp/claude-0/s/745680842579/scratchpad/ref/ruby-sdk` (re-clone with `git clone https://github.com/modelcontextprotocol/ruby-sdk` if missing). When a task says "as upstream", read the named upstream file for exact strings and key order.
 
-**Daicho reference** (Spinel idioms that already compile): `/home/user/daicho/app/lib/daicho/json.rb` (narrowing), `/home/user/daicho/app/lib/daicho/mcp.rb` (JSON-RPC answers).
+**Reference:** an existing Spinel app's JSON narrowing and JSON-RPC answers (Spinel idioms that already compile).
 
 ## Global Constraints
 
 - Package name `mcp`, version `0.1.0` in `spin.toml` and `MCP::VERSION = "0.1.0"` in `mcp.rb`.
 - No dependencies; the only `require` outside `mcp/` is `"json"`.
 - Every file must run identically under CRuby 3.3 and Spinel (`spin test` compares them).
-- Every method returns one type on every path; parsed JSON values are narrowed with `MCP::J` before any typed call; `case` arms test `Time` before `Hash`/`Array` (Daicho NOTES rule 8).
+- Every method returns one type on every path; parsed JSON values are narrowed with `MCP::J` before any typed call; `case` arms test `Time` before `Hash`/`Array` (a Spinel typing rule).
 - Anything the server calls on a tool/prompt class held in a variable uses an `mcp_`-prefixed name (`mcp_name`, `mcp_definition`, ...) or `call` / `template` (spiked OK); never a builtin-named method such as `to_h` (spike: NoMethodError at run time). Inside the class's own methods, `name` (the class name) is fine.
 - `Class.new(MCP::Tool)` / `Class.new(MCP::Prompt)` with a constant superclass only.
 - Wire output (key names, key order, codes, messages, `data`) matches upstream ruby-sdk as listed in the spec's Errors list.
@@ -47,7 +47,7 @@ Each line has its test in the owning task (Tasks 3 and 6).
 
 **Interfaces:**
 - Produces:
-  - `MCP::J.empty_hash -> Hash[String, untyped]`, `MCP::J.empty_array -> Array[untyped]`, `MCP::J.obj(v) -> Hash`, `MCP::J.array(v) -> Array`, `MCP::J.str(v) -> String`, `MCP::J.int(v) -> Integer`, `MCP::J.float(v) -> Float`, `MCP::J.bool(v) -> bool`, `MCP::J.shape(v) -> String` (`"object"`, `"array"`, `"null"`, `"string"`, `"integer"`, `"other"`), `MCP::J.null -> nil` (typed poly null, `JSON.parse("null")`). Port from Daicho's `json.rb` minus time/Cybertrain parts.
+  - `MCP::J.empty_hash -> Hash[String, untyped]`, `MCP::J.empty_array -> Array[untyped]`, `MCP::J.obj(v) -> Hash`, `MCP::J.array(v) -> Array`, `MCP::J.str(v) -> String`, `MCP::J.int(v) -> Integer`, `MCP::J.float(v) -> Float`, `MCP::J.bool(v) -> bool`, `MCP::J.shape(v) -> String` (`"object"`, `"array"`, `"null"`, `"string"`, `"integer"`, `"other"`), `MCP::J.null -> nil` (typed poly null, `JSON.parse("null")`). Port from an existing Spinel app's JSON narrowing helpers, minus its time and framework-specific parts.
   - `MCP::Args.new(hash)`; `#str(key) -> String`, `#int(key) -> Integer`, `#float(key) -> Float`, `#bool(key) -> bool`, `#obj(key) -> Hash`, `#array(key) -> Array`, `#key?(key) -> bool`, `#keys -> Array[String]`, `#to_h -> Hash`, `#[](key)` (poly, for passing on).
   - `mcp.rb`: `module MCP; VERSION = "0.1.0"; end` and `require_relative` of every `mcp/*.rb` (later tasks add their lines).
 
@@ -56,7 +56,7 @@ Each line has its test in the owning task (Tasks 3 and 6).
 - [ ] **Step 3: Run** `spin test args.rb` — Expected: FAIL (cannot require "mcp" / undefined constant).
 - [ ] **Step 4: Implement `mcp.rb`, `mcp/j.rb`, `mcp/args.rb`.**
 - [ ] **Step 5: Run** `spin test --regen args.rb && spin test` — Expected: `args.rb` passes; inspect `test/args.rb.expected` and confirm every value above.
-- [ ] **Step 6: CI and boundary check.** Copy `/home/user/saeki-mototsune/spinel-http/.github/actions/setup-spinel/action.yml` verbatim. `ci.yml`: one job `upstream` like spinel-http's (checkout, setup-ruby 3.3, setup-spinel with `repository: matz/spinel`, `tag: "2026.12.14"`, `cache-name: upstream`), then `script/check-standalone --self-test`, `script/check-standalone`, `spinel --version`, `spin test`. `script/check-standalone`: adapt spinel-http's to `ALLOWED = %w[json]`, root files `mcp.rb` + `mcp/`, and the check that `MCP::VERSION` equals `spin.toml`'s version. Run `ruby script/check-standalone --self-test && ruby script/check-standalone` — Expected: exit 0.
+- [ ] **Step 6: CI and boundary check.** Copy spinel-http's `.github/actions/setup-spinel/action.yml` verbatim. `ci.yml`: one job `upstream` like spinel-http's (checkout, setup-ruby 3.3, setup-spinel with `repository: matz/spinel`, `tag: "2026.12.14"`, `cache-name: upstream`), then `script/check-standalone --self-test`, `script/check-standalone`, `spinel --version`, `spin test`. `script/check-standalone`: adapt spinel-http's to `ALLOWED = %w[json]`, root files `mcp.rb` + `mcp/`, and the check that `MCP::VERSION` equals `spin.toml`'s version. Run `ruby script/check-standalone --self-test && ruby script/check-standalone` — Expected: exit 0.
 - [ ] **Step 7: Commit** — `git add spin.toml mcp.rb mcp test .gitignore script .github && git commit -m "Package skeleton, MCP::J and MCP::Args"`
 
 ### Task 2: `MCP::Tool`, `Tool::Response`, `Tool::Annotations`, `Content::Text`, `StringUtils`

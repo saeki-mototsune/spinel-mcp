@@ -1,10 +1,10 @@
 # MCP::J -- narrows the polymorphic values JSON.parse returns into the one
-# concrete type each caller wants (ported from Daicho's Daicho::J). Under
+# concrete type each caller wants (ported from an existing Spinel app's J helpers). Under
 # Spinel a parsed value is a boxed poly value: it must go through
 # `case v when Hash ... when String ...` before a typed method is called on it.
 # Every method here does that and returns one type on every path, so callers
 # never meet a nil or a wrong-typed value. `case` arms test Time before
-# Hash/Array (Daicho NOTES rule 8).
+# Hash/Array (a Spinel typing rule).
 require "json"
 
 module MCP

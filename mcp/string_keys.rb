@@ -3,7 +3,7 @@ require_relative "j"
 module MCP
   # Turns a Hash written in Ruby (Symbol keys, Symbol values) into the form
   # JSON.parse would return: String keys and Strings for Symbols, all the way
-  # down. `case` arms test Time before Hash/Array (Daicho NOTES rule 8).
+  # down. `case` arms test Time before Hash/Array (a Spinel typing rule).
   module StringKeys
     def self.value(v)
       case v

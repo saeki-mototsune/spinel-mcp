@@ -176,6 +176,12 @@ ArgumentError: protocol version "2026-07-28" cannot be negotiated through the le
 > {"jsonrpc":"2.0","method":"notifications/initialized"}
 connect: {"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"clienttest","version":"9.9"},"instructions":"使い方: ask"}
 protocol_version: "2025-03-26"
+-- a transport with only send_request
+connect: null
+connected?: true
+server_info: null
+protocol_version: null
+ping: {}
 -- close
 false
 server_info: null

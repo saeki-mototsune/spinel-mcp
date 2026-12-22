@@ -123,7 +123,9 @@ class Stub
     @log << "> " + request_line.split(" ")[0].to_s + " " + request_line.split(" ")[1].to_s + " " + fields.sort.join(" | ")
     @log << "  " + shown unless shown.empty?
     steps.each do |step|
-      if step.start_with?("SEND\t")
+      # Compared as bytes: Spinel 2026.12.22's start_with? is false when the
+      # byte after the prefix continues a character ("SEND\t\x82...").
+      if step.b.start_with?("SEND\t")
         # Bytes, so that a body may split a character between two parts.
         conn.write(step.b.byteslice(5, step.bytesize - 5).to_s.gsub("<id>", id))
         conn.flush

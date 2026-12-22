@@ -480,6 +480,25 @@ end
 show "connect", other.connect(protocol_version: "2025-03-26")
 show "protocol_version", other.protocol_version
 
+puts "-- a transport with only send_request"
+# As ruby-sdk's, the client skips what such a transport does not define.
+# Under Spinel it also makes the client's transport one of two classes.
+class Bare
+  def initialize(server)
+    @server = server
+  end
+
+  def send_request(request:)
+    JSON.parse(@server.handle_json(JSON.generate(request)).to_s)
+  end
+end
+bare = MCP::Client.new(transport: Bare.new(server))
+show "connect", bare.connect
+show "connected?", bare.connected?
+show "server_info", bare.server_info
+show "protocol_version", bare.protocol_version
+show "ping", bare.ping
+
 puts "-- close"
 transport.close
 puts client.connected?

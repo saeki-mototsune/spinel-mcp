@@ -584,6 +584,10 @@ cancellation, subscriptions, pagination, instrumentation, and `MCP.configure`.
 
 ## Client differences from ruby-sdk
 
+- What a transport may leave out (`connect`, `connected?`, `server_info`,
+  `protocol_version`) is looked up with `method_defined?` on its class, not
+  `respond_to?`: a transport that supplies one of them only as a singleton
+  method or through `method_missing` is treated as lacking it.
 - The default `clientInfo.version` in `initialize` is this library's
   `MCP::VERSION` (0.2.0), where ruby-sdk sends its own (1.14.0).
 - An object or array `protocolVersion` from the server is written as JSON in
@@ -652,12 +656,16 @@ cancellation, progress tokens, request `_meta` (`meta:`), `discover` and
   it to the type you expect before using it, for example
   `MCP::J.int(MCP::J.obj(server_context)["org_id"])` (an org id of at most 18
   digits; use `MCP::J.str` for a larger one).
-- Known compiler issue on matz/spinel main f7d08816 when one program uses
-  both client transports: building an `MCP::Client` over `MCP::Client::Stdio`
-  and another over `MCP::Client::HTTP` in the same program stops the build
-  with `internal error: a presence test reads the version cell ...`. Release
-  2026.11.29 builds and runs it (`test/client_both.rb`), as does a program
-  that uses one of them.
+- Spinel 2026.12.22 cannot compile `respond_to?` on a value that may hold
+  objects of more than one class (`internal error: a presence test reads the
+  version cell ...`). `MCP::Client` therefore asks `method_defined?` of the
+  transport's class, so a program may use both client transports
+  (`test/client_both.rb`) on 2026.11.29 and 2026.12.22. In your own code,
+  prefer `obj.class.method_defined?(:name)` over `obj.respond_to?(:name)`
+  where `obj` may be of several classes.
+- Spinel 2026.12.22's `String#start_with?` is false when the byte after the
+  prefix continues a UTF-8 character (`"a\x82".start_with?("a")`); CRuby
+  says true. Compare `.b` copies when the string may hold such bytes.
 
 ## Development
 

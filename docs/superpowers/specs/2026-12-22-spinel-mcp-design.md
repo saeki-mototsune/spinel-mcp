@@ -19,29 +19,53 @@ later.
   module `MCP`. Same name as the gem = a subset-compatible port (spin-index
   convention), so the public shapes follow ruby-sdk.
 - `MCP::Server`
-  - `MCP::Server.new(name:, version:, title:, instructions:, tools:, prompts:, resources:)`
-    (all keywords optional except `name`).
+  - `MCP::Server.new(name:, version: "0.1.0", title: nil, description: nil,
+    website_url: nil, instructions: nil, tools: [], prompts: [],
+    resources: [], server_context: nil, capabilities: nil)`.
   - `handle_json(text) -> String`: one JSON-RPC message in, the answer's
     JSON text out, `""` when nothing is to be answered (notification, a
     client's response). This is the single integration point for any HTTP
     layer (spinel-http, CyberTrain) — the same contract as Daicho's
     `Mcp.reply_to`.
-  - `handle(hash) -> Hash or nil` for callers that already parsed.
   - Methods answered: `initialize`, `ping`, `tools/list`, `tools/call`,
     `prompts/list`, `prompts/get`, `resources/list`, `resources/read`,
     `resources/templates/list` (empty list), `notifications/initialized`
     (and any notification: ignored). Others: `-32601 Method not found`.
-  - Capabilities advertised only for what is registered (tools / prompts /
-    resources), `listChanged: false`.
-  - Protocol versions: answer the client's version when supported
-    (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`), otherwise
-    offer the latest; same rule as ruby-sdk and Daicho.
+  - `logging/setLevel` answers `{}` (the level is stored, nothing is sent).
+  - Capabilities: ruby-sdk's defaults,
+    `{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}}`,
+    unless `Server.new(capabilities:)` gives a Hash (Daicho, on stateless
+    HTTP, passes one without `listChanged`).
+  - Protocol versions (ruby-sdk `Configuration`): the handshake versions are
+    `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; the client's
+    version is echoed when it is one of them, otherwise `2025-11-25` is
+    offered. `serverInfo` holds name, title, version, description,
+    websiteUrl (nil ones left out); `description` is dropped for
+    versions <= 2025-06-18, `title` and `websiteUrl` for <= 2025-03-26, and
+    `instructions` for 2024-11-05.
   - `define_tool(name:, description:, input_schema:, ...) { |args, ctx| ... }`,
     `define_prompt`, `define_resource` block forms.
-  - Errors: parse error `-32700`, invalid request `-32600`, batch (JSON
-    array) refused with `-32600`, unknown tool / prompt / resource
-    `-32602`, an exception raised inside a tool becomes a result with
-    `isError: true` and the message (ruby-sdk behaviour), not a crash.
+  - Errors follow ruby-sdk's `JsonRpcHandler` exactly: the error object is
+    `{"code", "message", "data"}` with the generic message and the detail in
+    `data`; a response to a message whose id cannot be read has no `id`.
+    - not JSON: `-32700 "Parse error"`, no id
+    - not an object / no `jsonrpc: "2.0"` / bad method: `-32600 "Invalid Request"`
+    - a JSON array (batch): `-32600 "Invalid Request"`, data
+      `"Batches are not supported"` (deliberate difference: ruby-sdk still
+      takes batches; protocol 2025-06-18 removed them)
+    - unknown method: `-32601 "Method not found"`, data = the method name
+    - unknown tool: `-32602 "Invalid params"`, data `"Tool not found: NAME"`;
+      prompt `"Prompt not found: NAME"`; resource `"Resource not found: URI"`
+    - `arguments` present and not an object: `-32602`, data
+      `"Invalid arguments: expected an object"`
+    - a required argument missing (from `input_schema` `required`): a
+      *result* with `isError: true` and text
+      `"Missing required arguments: a, b"`
+    - an exception raised inside a tool: `-32603 "Internal error"`, data
+      `"Internal error calling tool NAME"` (the exception message is not
+      sent: CWE-209, as ruby-sdk); `MCP::Server.new(exception_reporter:)`
+      is not offered in v0.1 — the message goes to `$stderr` instead.
+    - any other exception while answering: `-32603 "Internal error"`, no data.
 - `MCP::Tool` — subclass with class-level DSL: `tool_name`, `title`,
   `description`, `input_schema(properties:, required:)`, `output_schema`,
   `annotations(...)`, `meta`; `self.call(args, server_context)`;
@@ -136,6 +160,24 @@ If the class-held-in-array dispatch does not compile, fall back to tool
 *instances* (`MCP::Tool` objects holding a Proc) internally while keeping
 the class DSL as the user surface if possible; record any API change in the
 README differences section.
+
+## Spike results (2026-12-22, spinel 2026.12.21.20494 cb807c61)
+
+- Class-level DSL with class ivars in subclass bodies, and calling class
+  methods on tool classes held in an Array (`tools.each { |t| t.call(a, ctx) }`)
+  compile and run.
+- **A class method named like a builtin (`to_h`) called on a Class held in
+  a variable raises NoMethodError at run time** (it dispatches to the
+  builtin). Rule: everything the server calls on a tool / prompt class goes
+  through `mcp_`-prefixed names (`mcp_definition`, `mcp_name`, ...); the
+  public `to_h` exists and just calls `mcp_definition`, for user code that
+  calls it on a constant.
+- `Class.new(self)` is refused; `Class.new(Tool)` (constant superclass) works,
+  so `Tool.define` / `Prompt.define` build `Class.new(MCP::Tool)` and store
+  the block in a class ivar that the base `call` invokes.
+- Procs from blocks, keyword-argument constructors with defaults, poly
+  Hashes through `JSON.generate`, `$stdin.gets` loops and
+  `rescue JSON::ParserError` all work.
 
 ## Left to the builder
 

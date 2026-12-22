@@ -413,7 +413,11 @@ answer = build_server(org_id).handle_json(request.body)
     refuses are accepted (broken `\c`, `\C-` and `\M-` escapes, an unknown
     `\p{...}` or a Unicode property the engine lacks), and a name `[]` or
     `[^]` is refused.
-  - Under CRuby, `\C-$` and `\C-^` are refused, which ruby-sdk accepts.
+  - The rewriting of `.`, `$`, `^`, `\s` and `\S` also applies right after
+    `\C-`: `\C-.` matches something else than in ruby-sdk (`"\u000e"` is
+    valid there and not here); `\C-\s`, `\C-\S` and `\c\s` are accepted here
+    and refused by ruby-sdk; under CRuby `\C-$` and `\C-^` are refused, which
+    ruby-sdk accepts.
   - A pattern that was accepted but does not compile is ignored when
     validating.
   - The message for a `pattern` that does not compile can differ when it is

@@ -24,13 +24,13 @@ later.
   - `MCP::Server.new(name:, version: "0.1.0", title: nil, description: nil,
     website_url: nil, instructions: nil, tools: [], prompts: [],
     resources: [], server_context: nil, capabilities: nil)`.
-  - (Superseded in v0.2: a client's response is answered `-32600`, as
-    ruby-sdk, not `""`.)
   - `handle_json(text) -> String`: one JSON-RPC message in, the answer's
     JSON text out, `""` when nothing is to be answered (notification, a
     client's response). This is the single integration point for any HTTP
     layer (such as spinel-http) — the same contract an existing app's
     hand-written MCP handler uses.
+  - (Superseded in v0.2: a client's response is answered `-32600`, as
+    ruby-sdk, not `""`.)
   - Methods answered: `initialize`, `ping`, `tools/list`, `tools/call`,
     `prompts/list`, `prompts/get`, `resources/list`, `resources/read`,
     `resources/templates/list` (empty list), `logging/setLevel`,

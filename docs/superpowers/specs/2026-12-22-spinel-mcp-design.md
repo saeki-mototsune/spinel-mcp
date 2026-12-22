@@ -3,6 +3,9 @@
 Date: 2026-12-22 · Status: approved (approach and scope), details below are
 the builder's calls unless marked otherwise.
 
+> **Built.** This spec was updated after implementation to describe what v0.1
+> does; where it once said otherwise, the code and ruby-sdk v1.14.0 won.
+
 ## Intent
 
 A Spinel package that lets a Spinel program expose an MCP (Model Context
@@ -29,9 +32,16 @@ later.
     `Mcp.reply_to`.
   - Methods answered: `initialize`, `ping`, `tools/list`, `tools/call`,
     `prompts/list`, `prompts/get`, `resources/list`, `resources/read`,
-    `resources/templates/list` (empty list), `notifications/initialized`
-    (and any notification: ignored). Others: `-32601 Method not found`.
-  - `logging/setLevel` answers `{}` (the level is stored, nothing is sent).
+    `resources/templates/list` (empty list), `logging/setLevel`,
+    `notifications/initialized` (and any notification: ignored, answered
+    `""`). Others: `-32601 Method not found`. A `notifications/*` method sent
+    with an id is a request no handler serves: `-32601`, data the method
+    name, as ruby-sdk.
+  - `logging/setLevel` answers `{}` (the level is stored, nothing is sent);
+    an unknown level is `-32602`, data `"Invalid log level LEVEL"`.
+  - A method of a capability the server does not declare (for example
+    `prompts/list` with `capabilities: {"tools" => {}}`) is `-32601`, data
+    `"Server does not support prompts (required for prompts/list)"`.
   - Capabilities: ruby-sdk's defaults,
     `{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}}`,
     unless `Server.new(capabilities:)` gives a Hash (Daicho, on stateless
@@ -44,7 +54,12 @@ later.
     versions <= 2025-06-18, `title` and `websiteUrl` for <= 2025-03-26, and
     `instructions` for 2024-11-05.
   - `define_tool(name:, description:, input_schema:, ...) { |args, ctx| ... }`,
-    `define_prompt`, `define_resource` block forms.
+    `define_prompt`, `define_resource` block forms. A tool or prompt without
+    a name is refused at registration with ruby-sdk's `ArgumentError`
+    ("A tool must have a name to be registered. ...").
+  - `handle_json` holds no per-request state on the server, so threads may
+    share one server; `server_context` is fixed at `Server.new` (no writer):
+    a caller-dependent context means a server per caller.
   - Errors follow ruby-sdk's `JsonRpcHandler` exactly: the error object is
     `{"code", "message", "data"}` with the generic message and the detail in
     `data`; a response to a message whose id cannot be read has no `id`.
@@ -54,8 +69,12 @@ later.
       `"Batches are not supported"` (deliberate difference: ruby-sdk still
       takes batches; protocol 2025-06-18 removed them)
     - unknown method: `-32601 "Method not found"`, data = the method name
-    - unknown tool: `-32602 "Invalid params"`, data `"Tool not found: NAME"`;
-      prompt `"Prompt not found: NAME"`; resource `"Resource not found: URI"`
+    - unknown tool: `-32602 "Invalid params"`, data `"Tool not found: NAME"`
+    - unknown prompt: `-32602`, message and data both `"Prompt not found NAME"`
+      (no colon, as ruby-sdk); a missing prompt argument likewise
+      `"Missing required arguments: a, b"`
+    - unknown resource (`MCP::Server::ResourceNotFoundError`): `-32602`,
+      message `"Resource not found: URI"`, data the object `{"uri": URI}`
     - `arguments` present and not an object: `-32602`, data
       `"Invalid arguments: expected an object"`
     - a required argument missing (from `input_schema` `required`): a
@@ -65,24 +84,42 @@ later.
       `"Internal error calling tool NAME"` (the exception message is not
       sent: CWE-209, as ruby-sdk); `MCP::Server.new(exception_reporter:)`
       is not offered in v0.1 — the message goes to `$stderr` instead.
-    - any other exception while answering: `-32603 "Internal error"`, no data.
+    - an exception raised inside any other method handler (a prompt
+      template, a resource block or `resources_read_handler`, or a read
+      handler result that is not an Array): `-32603 "Internal error"`, data
+      `"Internal error handling METHOD request"`, logged to `$stderr`.
+    - only the last-resort guard around `handle_json` answers `-32603
+      "Internal error"` with no data (and no id).
 - `MCP::Tool` — subclass with class-level DSL: `tool_name`, `title`,
   `description`, `input_schema(properties:, required:)`, `output_schema`,
   `annotations(...)`, `meta`; `self.call(args, server_context)`;
-  `MCP::Tool.define(...) { |args, ctx| }`. Default name is the snake_case of
+  `MCP::Tool.define(...) { |args, ctx| }`, which returns an
+  `MCP::Tool::Defined` instance (not a `Class.new`). Its `input_schema:`,
+  `output_schema:` and `annotations:` Hashes take Symbol or String keys; a
+  schema is emitted as ruby-sdk's `Schema#to_h`: `"$schema"` first (unless
+  given), the given keys in their order, then `"type": "object"` when absent
+  (for an output schema, when no root keyword such as `type`, `$ref` or
+  `oneOf` is given). Default name is the snake_case of
   the class name (ruby-sdk's `handle_from_class_name`). Name validation as
   ruby-sdk (1–128 chars, `[A-Za-z0-9_.-]`).
 - `MCP::Tool::Response.new(content, error: false, structured_content: nil)`
   with `to_h`.
 - `MCP::Tool::Annotations` (read_only_hint, destructive_hint,
   idempotent_hint, open_world_hint, title).
-- `MCP::Prompt` (class DSL + `define`, `MCP::Prompt::Argument`,
+- `MCP::Prompt` (class DSL + `define`, which returns an
+  `MCP::Prompt::Defined` instance; `MCP::Prompt::Argument`,
   `MCP::Prompt::Message`, `MCP::Prompt::Result`), `MCP::Content::Text`.
-- `MCP::Resource.new(uri:, name:, description:, mime_type:)` plus a read
-  handler (`server.resources_read_handler { |params| ... }`, as ruby-sdk),
-  `MCP::Resource::TextContents`.
-- `MCP::Server::Transports::StdioTransport.new(server).open`: one message
-  per line on stdin, answers on stdout, stops at EOF.
+  `Prompt.arguments` is `[]` when none are declared.
+- `MCP::Resource.new(uri:, name:, title:, description:, mime_type:)` plus a
+  read handler, `server.resources_read_handler { |params, server_context| }`
+  where `params` is an `MCP::Args`, returning
+  `Array[MCP::Resource::TextContents]`; `define_resource(uri:, name:, ...)
+  { |uri, server_context| String }`. `resources/read` tries the
+  `define_resource` block for the URI first, then the handler.
+- `MCP::Server::Transports::StdioTransport.new(server, input: $stdin,
+  output: $stdout).open`: one message per line in, answers out, stops at EOF
+  or `close`. UTF-8 is set on `$stdin`/`$stdout` only when they are the
+  streams served.
 - `MCP::ServerContext`-equivalent: the `server_context` given to
   `Server.new(server_context:)` is passed to every tool / prompt call
   unchanged (Daicho passes its org id this way).
@@ -91,8 +128,8 @@ later.
   `bool(key)`, `obj(key)`, `array(key)`, `key?(key)`, `to_h`. Each returns
   one type on every path (Daicho's `J` rules), so tool bodies never meet a
   poly value.
-- `MCP::JSON` helpers internal to the package carry Daicho's narrowing
-  (`J.obj/str/int/...`).
+- `MCP::J` helpers carry Daicho's narrowing (`J.obj/str/int/...`); user
+  code uses them to narrow `server_context`.
 - Tests are `spin test` snapshot programs under `test/` (CRuby is the
   oracle) plus an example `examples/stdio` app built in CI.
 - Published to spin-index (`packages/mcp.toml`) by PR via `spin publish`.
@@ -101,7 +138,8 @@ later.
 
 Client (`MCP::Client`), OAuth (both sides), Streamable HTTP transport
 with sessions / SSE, tasks, skills, apps, elicitation, sampling, roots,
-completions, logging/setLevel, progress, cancellation, subscriptions,
+completions, log notifications (`logging/setLevel` only stores the level),
+progress, cancellation, subscriptions,
 pagination cursors, JSON Schema validation of tool arguments (the schema is
 advertised, not enforced), instrumentation callbacks, configuration
 objects (`MCP.configure`). Each is a later version if someone needs it.
@@ -126,16 +164,31 @@ objects (`MCP.configure`). Each is a later version if someone needs it.
 - Must also run under CRuby (spin test uses CRuby as oracle).
 - Only stdlib `json`.
 
-## Deliberate differences from ruby-sdk (documented in README)
+## Deliberate differences from ruby-sdk (as the README lists them)
 
-1. `Tool.call(args, server_context)` — positional, `args` is `MCP::Args`,
-   instead of `call(message:, server_context:)` keywords. Reason: the keys
-   come from JSON at run time; spreading them into keywords needs runtime
-   keyword binding Spinel's whole-program typing cannot give typed. Same for
-   `Prompt.template(args, server_context)` and the `define_*` blocks.
-2. Content items are Hashes with String keys (`{"type" => "text", "text" => ...}`),
-   or `MCP::Content::Text`; Symbol-keyed hashes are accepted and converted.
-3. No HTTP transport class: `handle_json` is the HTTP integration point.
+1. A tool is `call(args, server_context)`, both positional, not
+   `call(message:, server_context:)` keywords; `args` is an `MCP::Args`.
+   Same for `Prompt.template(args, server_context)` and the `define_tool` /
+   `define_prompt` blocks. The keys come from JSON at run time, so they
+   cannot become typed keywords under Spinel.
+2. A `define_resource` block takes `(uri, server_context)` and returns a
+   String.
+3. A `resources_read_handler` block takes `(params, server_context)`, where
+   `params` is an `MCP::Args` (`params.str("uri")`, not `params[:uri]`).
+4. `resources/read` tries a `define_resource` block for the URI first, then
+   the `resources_read_handler`.
+5. `Tool.define` and `Prompt.define` return instances (`MCP::Tool::Defined`,
+   `MCP::Prompt::Defined`), not classes.
+6. Content items are Hashes with String keys (`{"type" => "text", ...}`) or
+   `MCP::Content::Text`; Symbol-keyed Hashes are accepted and converted.
+7. No HTTP transport class: `handle_json` is the integration point.
+8. JSON-RPC batches are refused with `-32600 Invalid Request`.
+9. Arguments are not validated against the JSON Schema; only missing
+   required arguments are reported.
+10. The stdio transport has no cap on the size of a line and no quiet Ctrl-C
+    handling.
+11. The stdio transport sets UTF-8 on `$stdin` and `$stdout` when it serves
+    them; a stream passed as `input:` or `output:` keeps its encoding.
 
 ## Approaches considered
 
@@ -173,8 +226,13 @@ README differences section.
   public `to_h` exists and just calls `mcp_definition`, for user code that
   calls it on a constant.
 - `Class.new(self)` is refused; `Class.new(Tool)` (constant superclass) works,
-  so `Tool.define` / `Prompt.define` build `Class.new(MCP::Tool)` and store
-  the block in a class ivar that the base `call` invokes.
+  but one `Class.new` call site is a single class under Spinel, so every
+  `define` would overwrite the last. Built instead: `Tool.define` /
+  `Prompt.define` return `MCP::Tool::Defined` / `MCP::Prompt::Defined`
+  instances holding the definition and the block.
+- matz/spinel 2026.11.29 does not compile `set_encoding` on an ivar that
+  holds a File in one program path and a StringIO in another; the stdio
+  transport therefore calls it on `$stdin` / `$stdout` themselves.
 - Procs from blocks, keyword-argument constructors with defaults, poly
   Hashes through `JSON.generate`, `$stdin.gets` loops and
   `rescue JSON::ParserError` all work.

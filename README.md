@@ -168,23 +168,32 @@ server.define_prompt(name: "plain") do |args, server_context|
 end
 ```
 
-The server answers `prompts/list` and `prompts/get`.
+The server answers `prompts/list` and `prompts/get`. A missing required
+argument is answered with `-32602`, and a template that raises with `-32603`
+(the exception's message goes to `$stderr` only).
 
 ## Resources
 
 A resource is listed with `MCP::Resource`, and read through one handler that
-gets the URI and returns the contents:
+gets the request's params as an `MCP::Args` (`params.str("uri")`) and returns
+an Array of `MCP::Resource::TextContents`:
 
 ```ruby
 rows = MCP::Resource.new(uri: "db://rows", name: "rows", description: "All rows", mime_type: "text/plain")
 server = MCP::Server.new(name: "my_server", resources: [rows])
 
-server.resources_read_handler do |uri, server_context|
+server.resources_read_handler do |params, server_context|
+  uri = params.str("uri")
+  raise MCP::Server::ResourceNotFoundError, uri unless uri == "db://rows"
+
   [MCP::Resource::TextContents.new(uri: uri, text: "row 1\nrow 2", mime_type: "text/plain")]
 end
 ```
 
-A single resource can also be defined with a block that returns its text:
+Raise `MCP::Server::ResourceNotFoundError` for a URI the handler does not know.
+
+A single resource can also be defined, and listed, with a block that takes the
+URI and returns its text:
 
 ```ruby
 server.define_resource(uri: "file:///readme", name: "readme", mime_type: "text/markdown") do |uri, server_context|
@@ -199,7 +208,13 @@ The server answers `resources/list`, `resources/read` and
 
 There is no HTTP transport class: give the request body to `handle_json`. With
 [spinel-http](https://github.com/saeki-mototsune/spinel-http), a handler can
-look like this (answer 202 with an empty body when there is nothing to say):
+look like this (answer 202 with an empty body when there is nothing to say).
+Add it to your `spin.toml` beside `mcp`:
+
+```toml
+[dependencies]
+spinel-http = { git = "https://github.com/saeki-mototsune/spinel-http", ref = "v0.4.0" }
+```
 
 ```ruby
 require "spinel-http"
@@ -240,8 +255,14 @@ side are up to the application.
 - A tool is `call(args, server_context)`, both positional, not
   `call(message:, server_context:)` keywords. `args` is an `MCP::Args` with
   typed accessors. The same goes for `Prompt.template(args, server_context)`
-  and the `define_*` blocks. The argument names come from JSON at run time, so
+  and the `define_tool` and `define_prompt` blocks, which take
+  `(args, server_context)`. The argument names come from JSON at run time, so
   they cannot become typed keywords under Spinel.
+- A `define_resource` block takes `(uri, server_context)` and returns a String.
+- A `resources_read_handler` block takes `(params, server_context)`, where
+  `params` is an `MCP::Args` (`params.str("uri")`, not `params[:uri]`).
+- `resources/read` tries a `define_resource` block for the URI first, then the
+  `resources_read_handler`.
 - `Tool.define` and `Prompt.define` return instances (`MCP::Tool::Defined`,
   `MCP::Prompt::Defined`), not classes.
 - Content items are Hashes with String keys (`{ "type" => "text", ... }`) or

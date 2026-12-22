@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 - 2026-12-22
+
+Adds the client: a subset port of ruby-sdk 1.14.0's `MCP::Client` on the
+`initialize` lifecycle. The differences are in the README.
+
+- `MCP::Client`: `connect`, `ping`, tools, prompts, resources and resource
+  templates (with pagination), `call_tool`, `read_resource`, `get_prompt`,
+  and ruby-sdk's error classes.
+- `MCP::Client::Stdio`, loaded by `require "mcp"`, which now also requires
+  `securerandom`.
+- `MCP::Client::HTTP` (Streamable HTTP with sessions and SSE answers), loaded
+  by `require "mcp/client/http"`; https under Spinel needs
+  `require "openssl"`.
+- `examples/client`.
+
 ## 0.1.1 - 2026-12-22
 
 Closes most of the remaining differences from ruby-sdk 1.14.0 (those left are

@@ -54,3 +54,15 @@ jobs:
             build/bin/stdio)
           echo "$out"
           echo "$out" | grep -F "Hello from example tool! Message: Hello"
+
+      # The README's stdio client is examples/client/bin/client.rb; it spawns
+      # the server built above and calls its tool.
+      - name: Client example
+        run: |
+          awk '/^## Client$/ { section = 1 } section && /^```ruby$/ { inside = 1; next } inside && /^```$/ { exit } inside' README.md |
+            diff - examples/client/bin/client.rb
+          cd examples/client
+          spin build
+          out=$(build/bin/client)
+          echo "$out"
+          echo "$out" | grep -F "Hello from example tool! Message: Hello"

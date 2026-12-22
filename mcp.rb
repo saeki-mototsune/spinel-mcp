@@ -2,7 +2,7 @@
 require "json"
 
 module MCP
-  VERSION = "0.1.1"
+  VERSION = "0.2.0"
 end
 
 require_relative "mcp/j"

@@ -1,9 +1,9 @@
 -- connect: initialize, then notifications/initialized with the session headers
 connected: false
 connect: {"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"stub","version":"1.0"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/initialized"}
 connected: true
 session_id: "sess-1"
@@ -18,42 +18,46 @@ call_tool: {"jsonrpc":"2.0","id":"<id>","result":{"content":[]}}
 call_tool: {"jsonrpc":"2.0","id":"<id>","result":{"content":[]}}
 read_resource: [{"uri":"file:///a","text":"A"}]
 get_prompt: {"messages":[]}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/list | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/list | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo","arguments":{"message":"こんにちは"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: =?base64?5oyo5ou2?= | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: =?base64?5oyo5ou2?= | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"挨拶","arguments":{}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: =?base64?IHBhZGRlZA==?= | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: =?base64?IHBhZGRlZA==?= | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":" padded"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: resources/read | mcp-name: file:///a | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: resources/read | mcp-name: file:///a | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"resources/read","params":{"uri":"file:///a"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: prompts/get | mcp-name: greet | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: prompts/get | mcp-name: greet | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"prompts/get","params":{"name":"greet","arguments":{"who":"x"}}}
 -- an SSE answer: a ping and other messages before the response
 call_tool: {"jsonrpc":"2.0","id":"<id>","result":{"content":[{"type":"text","text":"あ"}]}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":7,"result":{}}
+-- an SSE answer is read as it arrives: the response while the stream stays open
+ping: {"streamed":true}
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+  {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- an SSE answer: other server requests get -32601; CR line ends
 ping: {}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"s1","error":{"code":-32601,"message":"Method not found: sampling/createMessage"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":[1],"error":{"code":-32601,"message":"Method not found: ping"}}
 -- an SSE answer: a response without an id answers; an error raises ServerError
 ServerError: bad id -32600
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- an SSE stream that ends without the response
 MCP::Client::RequestHandlerError: No valid JSON-RPC response found in SSE stream
   error_type=:parse_error request={"method":"ping","params":null} original_error=NilClass
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- content types
 ping: {}
@@ -64,15 +68,15 @@ MCP::Client::RequestHandlerError: Unsupported Content-Type: "application/jsonx".
   error_type=:unsupported_media_type request={"method":"ping","params":null} original_error=NilClass
 MCP::Client::RequestHandlerError: Unsupported Content-Type: nil. Expected application/json or text/event-stream.
   error_type=:unsupported_media_type request={"method":"ping","params":null} original_error=NilClass
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- JSON bodies
 ping: {"other":"id"}
@@ -84,19 +88,19 @@ Failed to parse JSON response: :parse_error
 call_tool with an empty body: {}
 call_tool with 202: {}
 ValidationError: Response validation failed: missing or invalid `result`
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: tools/call | mcp-name: echo | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo"}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- HTTP statuses
 MCP::Client::RequestHandlerError: The ping request is invalid
@@ -110,25 +114,25 @@ MCP::Client::RequestHandlerError: The ping request is unprocessable
 MCP::Client::RequestHandlerError: Internal error handling ping request
   error_type=:internal_error request={"method":"ping","params":null} original_error=MCP::Client::HTTP::StatusError
 302: no error
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- notifications
 send_notification: null
 MCP::Client::RequestHandlerError: Failed to send notifications/progress notification
   error_type=:internal_error request={"method":"notifications/progress"} original_error=MCP::Client::HTTP::StatusError
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/progress"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/progress"}
 -- 404 with a session: the session expired
 MCP::Client::SessionExpiredError: The ping request is not found
@@ -138,9 +142,9 @@ session_id: null
 server_info: null
 MCP::Client::RequestHandlerError: The ping request is not found
   error_type=:not_found request={"method":"ping","params":null} original_error=MCP::Client::HTTP::StatusError
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-1 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- close: DELETE with the session
 close: null
@@ -149,21 +153,21 @@ session_id: null
 close without a session: null
 close on 405: null
 close on 404: null
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-2 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-2 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/initialized"}
-> DELETE /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-2 | x-trace: t
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> DELETE /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-2 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-3 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-3 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/initialized"}
-> DELETE /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-3 | x-trace: t
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> DELETE /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-3 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-4 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-4 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/initialized"}
-> DELETE /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-4 | x-trace: t
+> DELETE /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-4 | x-trace: t
 -- a failed handshake leaves no session
 MCP::Client::RequestHandlerError: Server initialization failed: Unsupported
   error_type=:internal_error request={"method":"initialize"} original_error=NilClass
@@ -178,26 +182,26 @@ MCP::Client::RequestHandlerError: Internal error handling notifications/initiali
   error_type=:internal_error request={"method":"notifications/initialized","params":null} original_error=MCP::Client::HTTP::StatusError
 session_id: null
 connected: false
-ArgumentError: protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+ArgumentError: protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake; use `mode: :modern` (or `:auto`) instead
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-7 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | mcp-session-id: sess-7 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/initialized"}
 -- a session id is kept only from the answer to initialize
 close without a session: null
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: initialize | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-06-18 | x-trace: t
   {"jsonrpc":"2.0","method":"notifications/initialized"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | mcp-protocol-version: 2025-06-18 | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- size limits
 MCP::Client::RequestHandlerError: Server response body exceeds 64 bytes
@@ -205,18 +209,18 @@ MCP::Client::RequestHandlerError: Server response body exceeds 64 bytes
 MCP::Client::RequestHandlerError: Server SSE event exceeds 64 bytes without completing
   error_type=:internal_error request={"method":"ping","params":null} original_error=NilClass
 ping, the response before the excess: {}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 -- a server that goes away
 MCP::Client::RequestHandlerError: Internal error handling ping request :internal_error
-> POST /mcp accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | x-trace: t
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | authorization: Bearer token-1 | content-type: application/json | mcp-method: ping | x-trace: t
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 MCP::Client::RequestHandlerError: Internal error handling ping request :internal_error
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: ping
   {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 MCP::Client::RequestHandlerError: Internal error handling initialize request
   error_type=:internal_error request={"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}} original_error=Errno::ECONNREFUSED
@@ -224,13 +228,23 @@ MCP::Client::RequestHandlerError: Internal error handling initialize request
 connect: {"protocolVersion":"2025-11-25","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"httptest","version":"2.0"}}
 shout
 call_tool: {"jsonrpc":"2.0","id":"<id>","result":{"content":[{"type":"text","text":"HÉLLO!"}],"isError":false}}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: initialize
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: initialize
   {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: notifications/initialized | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
   {"jsonrpc":"2.0","method":"notifications/initialized"}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: tools/list | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: tools/list | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
   {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
-> POST /mcp accept: application/json, text/event-stream | content-type: application/json | mcp-method: tools/call | mcp-name: shout | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
+> POST /mcp accept-encoding: identity | accept: application/json, text/event-stream | content-type: application/json | mcp-method: tools/call | mcp-name: shout | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
   {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"shout","arguments":{"text":"héllo"}}}
-> DELETE /mcp accept: application/json, text/event-stream | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
+> DELETE /mcp accept-encoding: identity | accept: application/json, text/event-stream | mcp-protocol-version: 2025-11-25 | mcp-session-id: live-1
+-- SSEParser, fed in explicit chunks
+ |  | "a\nb" |  (held 0)
+ | "a" |  | "b" (held 0)
+ |  | "a" (held 0)
+ |  | "xあy" (held 0)
+ | "one\ntwo\n three" (held 0)
+"" | "" |  (held 1)
+ |  |  |  |  (held 13)
+ |  | 5000 bytes (held 0)
+"t","v","w" (held 0)
 done

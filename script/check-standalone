@@ -3,10 +3,53 @@
 # require anything outside mcp/, other than the
 # Ruby standard-library names in ALLOWED. The library must load on its own.
 # It also checks that MCP::VERSION in mcp.rb is the version
-# spin.toml publishes.
+# spin.toml publishes, and that the names in OPT_IN are required only by
+# opt-in files (ones `require "mcp"` does not load, as mcp/client/http.rb),
+# so that a program that does not ask for HTTP does not link it.
 #
 # usage: ruby script/check-standalone [--self-test]
 ALLOWED = %w[json securerandom net/http uri].freeze
+OPT_IN = %w[net/http uri].freeze
+
+# The library code a line requires: a path relative to root ("mcp/x.rb"),
+# or nil.
+def required_file(root, file, code)
+  if (m = code.match(/\A\s*require\s*\(?\s*["'](mcp\/[^"']+)["']/))
+    "#{m[1].delete_suffix(".rb")}.rb"
+  elsif (m = code.match(/\A\s*require_relative\s*\(?\s*["']([^"']+)["']/))
+    target = File.expand_path(m[1], File.dirname(File.join(root, file)))
+    "#{target.delete_suffix(".rb")}.rb".delete_prefix(File.expand_path(root) + "/")
+  end
+end
+
+# The files `require "mcp"` loads: mcp.rb and what it requires, transitively.
+def loaded_by_entry(root)
+  seen = []
+  todo = ["mcp.rb"]
+  until todo.empty?
+    f = todo.shift
+    next if seen.include?(f) || !File.exist?(File.join(root, f))
+
+    seen << f
+    File.foreach(File.join(root, f)) do |line|
+      target = required_file(root, f, line.sub(/\A\s*#.*/, ""))
+      todo << target if target
+    end
+  end
+  seen
+end
+
+# OPT_IN names required by a file `require "mcp"` loads.
+def opt_in_offences(root)
+  found = []
+  loaded_by_entry(root).each do |f|
+    File.foreach(File.join(root, f)).with_index(1) do |line, n|
+      m = line.sub(/\A\s*#.*/, "").match(/\A\s*require\s*\(?\s*["']([^"']+)["']/)
+      found << "#{f}:#{n}: require \"#{m[1]}\" is opt-in, but mcp.rb loads this file" if m && OPT_IN.include?(m[1])
+    end
+  end
+  found
+end
 
 # The offences in `files` (relative paths under root), as "file:line: text".
 def offences(root, files)
@@ -33,7 +76,7 @@ end
 def check(root)
   files = Dir.glob("mcp/**/*.rb", base: root).sort
   files.unshift("mcp.rb") if File.exist?(File.join(root, "mcp.rb"))
-  [files, offences(root, files)]
+  [files, offences(root, files) + opt_in_offences(root)]
 end
 
 # The version spin.toml's [package] gives and the one mcp.rb's
@@ -57,15 +100,20 @@ if ARGV == ["--self-test"]
     File.write(File.join(bad, "mcp", "a.rb"), "require \"json\"\nrequire \"rails\"\nrequire_relative \"../other\"\n")
     File.write(File.join(good, "mcp", "a.rb"), "require \"json\"\nrequire \"mcp/b\"\nrequire_relative \"b\"\n# require \"rails\"\n")
     File.write(File.join(good, "mcp", "b.rb"), "module B; end\n")
-    File.write(File.join(bad, "mcp.rb"), "require \"rails\"\nmodule MCP\n  VERSION = \"0.2.0\"\nend\n")
+    # Opt-in: good/mcp/h.rb needs net/http and nothing loads it; bad/mcp/n.rb
+    # needs it too, and bad/mcp.rb loads it through mcp/m.rb.
+    File.write(File.join(good, "mcp", "h.rb"), "require \"net/http\"\nrequire_relative \"b\"\n")
+    File.write(File.join(bad, "mcp", "m.rb"), "require_relative \"n\"\n")
+    File.write(File.join(bad, "mcp", "n.rb"), "require \"uri\"\n")
+    File.write(File.join(bad, "mcp.rb"), "require \"rails\"\nrequire \"mcp/m\"\nmodule MCP\n  VERSION = \"0.2.0\"\nend\n")
     File.write(File.join(good, "mcp.rb"), "require \"mcp/b\"\nmodule MCP\n  VERSION = \"0.1.0\"\nend\n")
     toml = "[package]\nname = \"mcp\"\nversion = \"0.1.0\"\n\n[dependencies]\nversion = \"9\"\n"
     File.write(File.join(bad, "spin.toml"), toml)
     File.write(File.join(good, "spin.toml"), toml)
     _, bad_found = check(bad)
     _, good_found = check(good)
-    if bad_found.length != 3
-      warn "self-test: the failing fixture reported #{bad_found.length} offences, expected 3"
+    if bad_found.length != 4 || bad_found.none? { |o| o.start_with?("mcp/n.rb:1: require \"uri\" is opt-in") }
+      warn "self-test: the failing fixture reported #{bad_found.inspect}, expected 4 offences, one opt-in"
       exit 1
     end
     unless good_found.empty?
@@ -84,7 +132,7 @@ end
 root = File.expand_path("..", __dir__)
 files, found = check(root)
 unless found.empty?
-  warn "mcp requires code outside mcp/:"
+  warn "mcp breaks its require boundary (code outside mcp/, or an opt-in library that mcp.rb loads):"
   found.each { |o| warn "  #{o}" }
   exit 1
 end
@@ -93,4 +141,5 @@ if published.empty? || published != constant
   warn "spin.toml publishes version #{published.inspect}, but MCP::VERSION in mcp.rb is #{constant.inspect}"
   exit 1
 end
-puts "standalone: #{files.length} files, none requiring outside mcp/; version #{published}"
+puts "standalone: #{files.length} files, none requiring outside mcp/; #{loaded_by_entry(root).length} loaded by mcp.rb, " \
+     "none requiring #{OPT_IN.join(" or ")}; version #{published}"

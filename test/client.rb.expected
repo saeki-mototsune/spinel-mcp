@@ -149,7 +149,7 @@ RequestHandlerError: Server initialization failed: Internal error
 RequestHandlerError: Server initialization failed: malformed JSON-RPC error object
 > {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
 RequestHandlerError: Server initialization failed: missing result in response
-ArgumentError: protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake
+ArgumentError: protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake; use `mode: :modern` (or `:auto`) instead
 > {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
 > {"jsonrpc":"2.0","method":"notifications/initialized"}
 connect: {"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"clienttest","version":"9.9"},"instructions":"使い方: ask"}

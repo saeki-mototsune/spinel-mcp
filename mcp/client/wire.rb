@@ -52,7 +52,8 @@ module MCP
       def self.initialize_request(client_info, protocol_version, capabilities)
         if !protocol_version.nil? && MODERN_PROTOCOL_VERSIONS.include?(protocol_version)
           raise ArgumentError, "protocol version " + protocol_version.inspect +
-                               " cannot be negotiated through the legacy `initialize` handshake"
+                               " cannot be negotiated through the legacy `initialize` handshake; " \
+                               "use `mode: :modern` (or `:auto`) instead"
         end
 
         info = J.empty_hash

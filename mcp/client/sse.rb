@@ -20,7 +20,8 @@ module MCP
         end
 
         # Feeds a chunk of the body and returns the data of every event it
-        # completed, in order.
+        # completed, in order. Only the new bytes are searched for line ends:
+        # what was held before has none.
         def feed(chunk)
           events = []
           text = chunk.b
@@ -28,27 +29,35 @@ module MCP
             @pending_cr = false
             text = text.byteslice(1, text.bytesize - 1).to_s if text.byteslice(0, 1) == "\n"
           end
+          from = @buffer.bytesize
           @buffer << text
+          size = @buffer.bytesize
+          start = 0
+          # The next LF and CR at or after `from` (`size` when none), each
+          # searched for again only once `from` has passed it, so a chunk
+          # costs one pass over its bytes.
+          lf = -1
+          cr = -1
           loop do
-            lf = @buffer.index("\n")
-            cr = @buffer.index("\r")
-            pos = lf
-            pos = cr if !cr.nil? && (pos.nil? || cr < pos)
-            break if pos.nil?
+            lf = next_at("\n", from, size) if lf < from
+            cr = next_at("\r", from, size) if cr < from
+            pos = lf < cr ? lf : cr
+            break if pos >= size
 
-            size = 1
+            stop = pos + 1
             if @buffer.byteslice(pos, 1) == "\r"
-              if pos + 1 == @buffer.bytesize
+              if stop == size
                 @pending_cr = true
-              elsif @buffer.byteslice(pos + 1, 1) == "\n"
-                size = 2
+              elsif @buffer.byteslice(stop, 1) == "\n"
+                stop += 1
               end
             end
-            line = @buffer.byteslice(0, pos).to_s
-            @buffer = @buffer.byteslice(pos + size, @buffer.bytesize - pos - size).to_s
-            data = process_line(line)
+            data = process_line(@buffer.byteslice(start, pos - start).to_s)
             events << data unless data.nil?
+            start = stop
+            from = stop
           end
+          @buffer = @buffer.byteslice(start, size - start).to_s if start > 0
           events
         end
 
@@ -59,6 +68,15 @@ module MCP
         end
 
         private
+
+        # The offset of the first `byte` in @buffer at or after `from`, or
+        # `size` when there is none.
+        def next_at(byte, from, size)
+          return size if from >= size
+
+          i = @buffer.index(byte, from)
+          i.nil? ? size : i
+        end
 
         # The data of the event a blank line dispatches, else nil.
         def process_line(line)

@@ -1,4 +1,5 @@
 require "mcp"
+require "mcp/client/http"
 require "socket"
 
 # MCP::Client::HTTP against a small HTTP server on 127.0.0.1, run in a
@@ -22,6 +23,9 @@ require "socket"
 #                                                (with the next script)
 #                                                before going on
 #   STALL                                        answer nothing for a while
+#   HOLD                                         keep the connection open
+#                                                until the test calls
+#                                                `release`
 #   DROP                                         close without an answer
 #   MCP <extra header lines>                     MCP::Server#handle_json's
 #                                                answer (202 when none)
@@ -35,6 +39,7 @@ class Stub
     @port = @tcp.addr[1]
     @scripts = Queue.new
     @log = Queue.new
+    @release = Queue.new
     @thread = Thread.new { serve }
   end
 
@@ -44,6 +49,11 @@ class Stub
 
   def answer(steps)
     @scripts << steps
+  end
+
+  # Lets a HOLD step go on.
+  def release
+    @release << "go"
   end
 
   # Prints what the server read since the last call.
@@ -96,7 +106,7 @@ class Stub
       name = l[0, colon].to_s.downcase
       value = l[colon + 1, l.length].to_s.strip
       length = value.to_i if name == "content-length"
-      next if ["host", "user-agent", "accept-encoding", "content-length", "connection"].include?(name)
+      next if ["host", "user-agent", "content-length", "connection"].include?(name)
 
       fields << name + ": " + value
     end
@@ -141,6 +151,8 @@ class Stub
         end
       when "STALL"
         sleep 1.5
+      when "HOLD"
+        @release.pop
       when "DROP"
         nil
       when "MCP"
@@ -250,6 +262,12 @@ stub.answer([sse_head,
              send_text("data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/late\"}\n\n")])
 stub.answer([ACK])
 show_response "call_tool", client.call_tool(name: "echo")
+stub.show
+
+puts "-- an SSE answer is read as it arrives: the response while the stream stays open"
+stub.answer([sse_head, send_text("data: {\"jsonrpc\":\"2.0\",\"id\":\"<id>\",\"result\":{\"streamed\":true}}\n\n"), "HOLD"])
+show "ping", client.ping
+stub.release
 stub.show
 
 puts "-- an SSE answer: other server requests get -32601; CR line ends"
@@ -530,4 +548,26 @@ if ENV["MCP_HTTP_UPSTREAM"].nil?
 end
 
 stub.stop
+
+if ENV["MCP_HTTP_UPSTREAM"].nil?
+  puts "-- SSEParser, fed in explicit chunks"
+  def feed_all(chunks)
+    parser = MCP::Client::HTTP::SSEParser.new
+    out = []
+    chunks.each do |chunk|
+      events = parser.feed(chunk)
+      out << events.map { |e| e.length > 40 ? e.length.to_s + " bytes" : JSON.generate(e.force_encoding("UTF-8")) }.join(",")
+    end
+    puts out.join(" | ") + " (held " + parser.buffered_bytes.to_s + ")"
+  end
+  feed_all(["data: a\r", "\ndata: b\r", "\n\r", "\n"])
+  feed_all(["data: a\r", "\r", "data: b\n", "\n"])
+  feed_all(["data: a\r", "", "\n\n"])
+  feed_all(["data: x\xE3".b, "\x81".b, "\x82y\n\n".b])
+  feed_all(["data: one\ndata:two\ndata:  three\n", "\n"])
+  feed_all([": comment\nevent: e\nid: 7\nretry: 10\ndata\n\n", "data:\n\n", "id: 8\n\n"])
+  feed_all(["da", "ta", ": ", "par", "tial"])
+  feed_all(["data: " + ("z" * 5000), "\n", "\n"])
+  feed_all(["data:\tt\n\ndata:\x0Bv\n\nfoo\ndata\x3Aw\n\n"])
+end
 puts "done"

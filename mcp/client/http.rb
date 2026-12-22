@@ -1,8 +1,9 @@
+# Opt-in: `require "mcp"` does not load this file (nor net/http, uri and
+# socket); a program that talks HTTP adds `require "mcp/client/http"`.
 require "json"
 require "net/http"
 require "uri"
-require_relative "../j"
-require_relative "wire"
+require_relative "../client"
 require_relative "sse"
 
 module MCP
@@ -34,6 +35,10 @@ module MCP
       # Upper bound in bytes on one message from the server (an SSE event or
       # a JSON body) held while a response is read, as ruby-sdk.
       MAX_MESSAGE_BYTES = 4 * 1024 * 1024
+
+      # What an exchange that reads no stream does with a server request: it
+      # never meets one.
+      IGNORE_REQUEST = ->(message) {}
 
       # The server answered with an HTTP error status (400 or above). It is
       # the `original_error` of the RequestHandlerError that reports it, as
@@ -121,7 +126,7 @@ module MCP
         params = request["params"]
         info = Wire.request_info(method, params)
         begin
-          exchange = Exchange.new(self, request_id, @max_message_bytes, true)
+          exchange = Exchange.new(->(message) { answer_server_request(message) }, request_id, @max_message_bytes, true)
           names = session_header_names
           values = session_header_values
           add_metadata_headers(names, values, method, params)
@@ -148,7 +153,7 @@ module MCP
       def send_notification(notification:)
         method = J.str(notification["method"])
         begin
-          exchange = Exchange.new(self, J.null, @max_message_bytes, false)
+          exchange = Exchange.new(IGNORE_REQUEST, J.null, @max_message_bytes, false)
           perform("POST", JSON.generate(notification), session_header_names, session_header_values, exchange)
           raise StatusError.new(exchange.status) if exchange.status >= 400
         rescue MessageTooLargeError => e
@@ -170,7 +175,7 @@ module MCP
         end
 
         begin
-          exchange = Exchange.new(self, J.null, @max_message_bytes, false)
+          exchange = Exchange.new(IGNORE_REQUEST, J.null, @max_message_bytes, false)
           perform("DELETE", nil, session_header_names, session_header_values, exchange)
           status = exchange.status
           raise StatusError.new(status) if status >= 400 && status != 404 && status != 405
@@ -182,26 +187,6 @@ module MCP
         ensure
           clear_session
         end
-        nil
-      end
-
-      # Answers a server request read from a stream, as ruby-sdk does with no
-      # handler registered: a `ping` with a String or numeric id gets the
-      # empty result, anything else -32601. An error status raises
-      # StatusError, which fails the request whose stream carried it.
-      def mcp_answer_server_request(message)
-        id = message["id"]
-        numeric = case id
-                  when String then true
-                  when Integer then true
-                  when Float then true
-                  else false
-                  end
-        answer = message["method"] == "ping" && numeric ? Wire.pong(message) : Wire.method_not_found(message)
-        exchange = Exchange.new(self, J.null, @max_message_bytes, false)
-        perform("POST", JSON.generate(answer), session_header_names, session_header_values, exchange)
-        raise StatusError.new(exchange.status) if exchange.status >= 400
-
         nil
       end
 
@@ -218,9 +203,32 @@ module MCP
 
       private
 
+      # Answers a server request read from a stream, as ruby-sdk does with no
+      # handler registered: a `ping` with a String or numeric id gets the
+      # empty result, anything else -32601. An error status raises
+      # StatusError, which fails the request whose stream carried it.
+      def answer_server_request(message)
+        id = message["id"]
+        # ruby-sdk's test: a String or a Numeric (the unwritable ones were
+        # dropped before this is called).
+        string_or_number = case id
+                           when String then true
+                           when Integer then true
+                           when Float then true
+                           else false
+                           end
+        answer = message["method"] == "ping" && string_or_number ? Wire.pong(message) : Wire.method_not_found(message)
+        exchange = Exchange.new(IGNORE_REQUEST, J.null, @max_message_bytes, false)
+        perform("POST", JSON.generate(answer), session_header_names, session_header_values, exchange)
+        raise StatusError.new(exchange.status) if exchange.status >= 400
+
+        nil
+      end
+
       # One HTTP exchange on a connection of its own. Headers go out in
-      # Faraday's order: Accept, the user's headers, Content-Type for a body,
-      # then `names`/`values` (later ones win, names compare case-blind).
+      # Faraday's order: Accept, the user's headers, then Accept-Encoding:
+      # identity, Content-Type for a body, then `names`/`values` (later ones
+      # win, names compare case-blind).
       def perform(verb, body, names, values, exchange)
         http = Net::HTTP.new(@uri.host, @uri.port)
         http.use_ssl = true if @uri.scheme == "https"
@@ -234,6 +242,11 @@ module MCP
           req[@header_names[i]] = @header_values[i]
           i += 1
         end
+        # No compression, whatever `headers:` say: net/http inflates a
+        # compressed body whole before yielding it (Spinel's does), so an SSE
+        # stream would not be read as it arrives and the size limits would
+        # see only the inflated result.
+        req["Accept-Encoding"] = "identity"
         unless body.nil?
           req["Content-Type"] = "application/json" if req["Content-Type"].nil?
           req.body = body
@@ -401,8 +414,9 @@ module MCP
       class Exchange
         attr_reader :status, :buffer, :response, :session_id_header
 
-        def initialize(transport, request_id, max_message_bytes, reading)
-          @transport = transport
+        # `on_request` is called with each server request the stream carries.
+        def initialize(on_request, request_id, max_message_bytes, reading)
+          @on_request = on_request
           @request_id = request_id
           @max_message_bytes = max_message_bytes
           @reading = reading
@@ -507,7 +521,7 @@ module MCP
             @response = message
             @responded = true
           elsif server_request?(message) && !unwritable_id?(message["id"])
-            @transport.mcp_answer_server_request(message)
+            @on_request.call(message)
           end
         end
 

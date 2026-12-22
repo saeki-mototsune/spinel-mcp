@@ -44,6 +44,28 @@ echo_tool,echo_tool
 > {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"page-1"}}
 > {"jsonrpc":"2.0","id":"<id>","method":"tools/list","params":{"cursor":"page-2"}}
 PaginationLimitError: Server returned more than 3 pages; pass a larger `max_pages:` to `MCP::Client.new` if this is expected.
+-- prompts, resources and resource templates in pages
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list","params":{"cursor":"again"}}
+prompts/list: 2 items
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list","params":{"cursor":"page-1"}}
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/list","params":{"cursor":"page-2"}}
+  PaginationLimitError: Server returned more than 3 pages; pass a larger `max_pages:` to `MCP::Client.new` if this is expected.
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list","params":{"cursor":"again"}}
+resources/list: 2 items
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list","params":{"cursor":"page-1"}}
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/list","params":{"cursor":"page-2"}}
+  PaginationLimitError: Server returned more than 3 pages; pass a larger `max_pages:` to `MCP::Client.new` if this is expected.
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list","params":{"cursor":"again"}}
+resources/templates/list: 0 items
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list"}
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list","params":{"cursor":"page-1"}}
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/templates/list","params":{"cursor":"page-2"}}
+  PaginationLimitError: Server returned more than 3 pages; pass a larger `max_pages:` to `MCP::Client.new` if this is expected.
 ArgumentError: max_pages must be a positive Integer
 -- call_tool
 > {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"echo_tool","arguments":{"message":"日本語テキスト 🍣"}}}

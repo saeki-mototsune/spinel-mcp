@@ -61,9 +61,10 @@ class Transport
   attr_accessor :ahead
   # Replaces the server's answer to the next request (nil: keep it).
   attr_accessor :answer
-  # How tools/list pages: "" (one page), "two", "same" (the same
-  # nextCursor every time) or "endless" (a fresh one every time).
+  # How the `paged_method` list pages: "" (one page), "two", "same" (the
+  # same nextCursor every time) or "endless" (a fresh one every time).
   attr_reader :paging
+  attr_accessor :paged_method
 
   def paging=(mode)
     @paging = mode
@@ -78,6 +79,7 @@ class Transport
     @ahead = []
     @answer = nil
     @paging = ""
+    @paged_method = "tools/list"
     @page = 0
     @no_body = false
   end
@@ -173,26 +175,28 @@ class Transport
   end
 
   def paged(method, text)
-    return text unless method == "tools/list" && @paging != ""
+    return text unless method == @paged_method && @paging != ""
 
+    key = { "tools/list" => "tools", "prompts/list" => "prompts", "resources/list" => "resources",
+            "resources/templates/list" => "resourceTemplates" }[method].to_s
     response = MCP::J.obj(JSON.parse(text))
     result = MCP::J.obj(response["result"])
-    tools = MCP::J.array(result["tools"])
+    items = MCP::J.array(result[key])
     @page += 1
     case @paging
     when "two"
       if @page == 1
-        result["tools"] = [tools[0]]
+        result[key] = items.first(1)
         result["nextCursor"] = "page-2"
       else
-        result["tools"] = tools.drop(1)
+        result[key] = items.drop(1)
         @page = 0
       end
     when "same"
-      result["tools"] = [tools[0]]
+      result[key] = items.first(1)
       result["nextCursor"] = "again"
     else
-      result["tools"] = [tools[0]]
+      result[key] = items.first(1)
       result["nextCursor"] = "page-" + @page.to_s
     end
     JSON.generate(response)
@@ -271,6 +275,33 @@ begin
 rescue MCP::Client::PaginationLimitError => e
   puts "PaginationLimitError: " + e.message
 end
+transport.paging = ""
+
+puts "-- prompts, resources and resource templates in pages"
+# "same": the second page repeats the first one's cursor, so both pages are
+# read and the loop stops there; "endless" runs into max_pages.
+["prompts/list", "resources/list", "resources/templates/list"].each do |method|
+  transport.paged_method = method
+  transport.paging = "same"
+  items = case method
+          when "prompts/list" then client.prompts
+          when "resources/list" then client.resources
+          else client.resource_templates
+          end
+  puts method + ": " + items.length.to_s + " items"
+  transport.paging = "endless"
+  begin
+    case method
+    when "prompts/list" then limited.prompts
+    when "resources/list" then limited.resources
+    else limited.resource_templates
+    end
+    puts "returned"
+  rescue MCP::Client::PaginationLimitError => e
+    puts "  PaginationLimitError: " + e.message
+  end
+end
+transport.paged_method = "tools/list"
 transport.paging = ""
 
 begin

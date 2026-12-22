@@ -661,7 +661,6 @@ module MCP
       value = defined.mcp_read(uri, @server_context)
       case value
       when Resource::TextContents then list << value.mcp_h
-      when Time then list << mcp_text_h(defined, uri, value.to_s)
       when Hash then list << mcp_contents_h(value)
       when Array then value.each { |item| list << mcp_contents_h(item) }
       else list << mcp_text_h(defined, uri, value.to_s)

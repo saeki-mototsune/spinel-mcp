@@ -102,3 +102,8 @@ $stderr = logged
   puts made_contents.handle_json(read_text(1, '{"uri":"db://' + n + '"}'))
 end
 puts logged.string.start_with?("MCP resource db://mixed raised TypeError")
+
+# Any other value is sent as its to_s: a Time too.
+at = Time.now
+made_contents.define_resource(uri: "db://time", name: "time") { |uri, ctx| at }
+puts made_contents.handle_json(read_text(2, '{"uri":"db://time"}')).sub(at.to_s, "<Time#to_s>")

@@ -36,3 +36,4 @@ true
 {"jsonrpc":"2.0","id":1,"result":{"contents":[{"uri":"h","blob":"AA=="}]}}
 {"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling resources/read request"}}
 true
+{"jsonrpc":"2.0","id":2,"result":{"contents":[{"uri":"db://time","text":"<Time#to_s>"}]}}

@@ -1,0 +1,72 @@
+arguments
+  max_line_bytes must be a positive Integer
+  max_line_bytes must be a positive Integer
+  read_timeout must be a positive finite number or nil
+  read_timeout must be a positive finite number or nil
+  read_timeout must be a positive finite number or nil
+  #<MCP::Client::Stdio command="srv" args=2 env=["API_KEY"] started=false>
+  command=srv args=2 connected=false
+  server_info=nil protocol_version=nil
+a real server
+  MCP::Client#connect must be called before sending requests.
+  2025-11-25 {"name":"stdio-test","version":"1.0"}
+  connected=true cached=true
+  version=2025-11-25
+  tools=echo,env
+  {"content":[{"type":"text","text":"echo こんにちは €"}],"isError":false}
+  {"content":[{"type":"text","text":"MCP_GIVEN=given é MCP_PARENT= PATH=true"}],"isError":false}
+  long reply ok=true
+  closed: connected=false server_info=nil quick=true
+reconnect after close, with the parent's environment
+  {"content":[{"type":"text","text":"MCP_GIVEN= MCP_PARENT=from-parent PATH=true"}],"isError":false}
+  {"content":[{"type":"text","text":"MCP_GIVEN= MCP_PARENT=from-parent PATH=true"}],"isError":false}
+send_notification connects by itself
+  connected=true
+  noted: {"note":null}
+what a server sends unasked
+  noise: {"pong":{"jsonrpc":"2.0","id":"id-noise","result":{}}}
+  after: {"read":"after"}
+  half: {"text":"é€日本"}
+bad answers leave the transport usable
+  bad: Failed to parse server response [internal_error] {"method":"bad","params":null}
+  badbytes: Failed to parse server response [internal_error] {"method":"badbytes","params":null}
+  v1: Server response is not a valid JSON-RPC 2.0 message: "jsonrpc" must be "2.0" [internal_error] {"method":"v1","params":null}
+  after: {"read":"after"}
+a parse error keeps the original error
+  true
+timeouts
+  silent: Timed out waiting for server response [internal_error] {"method":"silent","params":null}
+  late: Timed out waiting for server response [internal_error] {"method":"late","params":null}
+  after: {"read":"after"}
+  Timed out waiting for server response initialize connected=false
+handshake failures
+  init-error: Server initialization failed: no thanks [internal_error] {"method":"initialize"}
+  connected=false server_info=nil
+  init-version: Server initialization failed: unsupported protocol version "1999-01-01" [internal_error] {"method":"initialize"}
+  connected=false server_info=nil
+  init-noresult: Server initialization failed: missing result in response [internal_error] {"method":"initialize"}
+  connected=false server_info=nil
+  protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake
+a server that goes away
+  exit: Server process closed stdout unexpectedly [internal_error] {"method":"exit","params":null}
+  after: Server process has exited [internal_error] {}
+  tail: {"tail":true}
+  true: true
+  exited: Server process has exited [internal_error] {}
+  MCP::Client::Stdio already started
+  stdin closed: Failed to write to server process [internal_error] {}
+a frame over max_line_bytes closes the transport
+  big: Server response frame exceeds 1000 bytes without a newline [internal_error] {"method":"big","params":null}
+  connected=false server_info=nil
+  MCP::Client#connect must be called before sending requests.
+spawn failures
+  spawn: Failed to spawn server process: No such file or directory - /nonexistent/server [internal_error] {}
+  connected=false
+  spawn: Failed to spawn server process: Permission denied - ./README.md [internal_error] {}
+  connected=false
+close from another thread ends a waiting request
+  silent: Transport closed while waiting for server response [internal_error] {"method":"silent","params":null}
+close ends a server that will not exit
+  lingering: other closed at once=true waited 2s
+  stubborn: other closed at once=true waited 4s
+done

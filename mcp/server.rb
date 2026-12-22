@@ -491,11 +491,20 @@ module MCP
       return mcp_tool_error("Missing required arguments: " + missing.join(", ")) unless missing.empty?
 
       if @validate_tool_call_arguments
-        errors = Tool::Schema.errors(mcp_schema_for_validation(tool), args.to_h)
+        errors = mcp_argument_errors(tool, tool_name, args)
         return mcp_tool_error("Invalid arguments: " + errors.join(", ")) unless errors.empty?
       end
 
       mcp_run_tool(tool, tool_name, args)
+    end
+
+    # The arguments' schema errors. Fails closed: a validator that raises
+    # is answered as a tool that raises.
+    def mcp_argument_errors(tool, tool_name, args)
+      Tool::Schema.errors!(mcp_schema_for_validation(tool), args.to_h)
+    rescue StandardError => e
+      $stderr.puts "MCP tool " + tool_name + " raised " + e.class.name.to_s + ": " + e.message.to_s
+      raise RequestError.new(INTERNAL_ERROR, "Internal error", "Internal error calling tool " + tool_name)
     end
 
     # The advertised input schema without its root `$schema`: ruby-sdk

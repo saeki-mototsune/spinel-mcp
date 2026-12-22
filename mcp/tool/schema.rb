@@ -59,16 +59,23 @@ module MCP
       end
 
       # The json_schemer messages for value against schema, in its order;
-      # empty when value is valid.
+      # empty when value is valid. Never raises: an internal failure reads
+      # as no errors.
       def self.errors(schema, value)
+        errors!(schema, value)
+      rescue StandardError
         found = [String.new]
         found.pop
-        begin
-          node = check_schema(schema, value, "", schema, fresh_chain, false)
-          collect(node, found) unless node.valid
-        rescue StandardError
-          found.clear
-        end
+        found
+      end
+
+      # `errors`, but an internal failure raises, for a caller that must
+      # fail closed (tools/call).
+      def self.errors!(schema, value)
+        found = [String.new]
+        found.pop
+        node = check_schema(schema, value, "", schema, fresh_chain, false)
+        collect(node, found) unless node.valid
         found
       end
 

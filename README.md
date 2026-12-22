@@ -94,7 +94,14 @@ answer = server.handle_json(message_text)
 
 `handle_json` takes the text of one JSON-RPC message and returns the text of
 the answer, or `""` when there is nothing to answer (a notification, or a
-client's response). `capabilities:` replaces the default capabilities Hash.
+client's response). It never raises. `capabilities:` replaces the default
+capabilities Hash.
+
+The server keeps no state of a connection. What ruby-sdk keeps per
+connection (only that a second `initialize` is refused with `-32600`) lives
+in an `MCP::ServerSession`: `MCP::ServerSession.new(server: server)` answers
+`handle_json(text)` the same way, on that connection. The stdio transport
+uses one per `open`.
 
 ## Tools
 
@@ -122,8 +129,18 @@ class AddTool < MCP::Tool
 end
 ```
 
-`MCP::Tool::Response.new(content, error: false, structured_content: nil)`:
-pass `error: true` for a failure the model should read.
+`input_schema` and `output_schema` take keywords, as above, or one Hash
+(Symbol or String keys), with any JSON Schema keywords (`type`, `items`,
+`oneOf`, `additionalProperties`, ...). A schema whose `type`, `required`,
+`properties` or `items` JSON Schema refuses raises `ArgumentError`
+("Invalid JSON Schema: ..."). `annotations` takes the five keywords of
+`MCP::Tool::Annotations` (another key raises `ArgumentError`) or an
+`MCP::Tool::Annotations`.
+
+`MCP::Tool::Response.new(content = nil, error: false, structured_content: nil)`:
+pass `error: true` (read as a boolean) for a failure the model should read.
+When no content is given and `structured_content` is not a Hash, the answer
+also carries it as JSON text in `content`, for clients that read only that.
 
 A tool can also be a block, registered on a server:
 
@@ -135,11 +152,23 @@ end
 ```
 
 `MCP::Tool.define(name: ...) { |args, server_context| ... }` builds the same
-thing without a server, to pass in `tools:`.
+thing without a server, to pass in `tools:`. It returns an `MCP::Tool::Defined`,
+which answers the readers of a tool class (`tool_name`, `title`,
+`description`, `input_schema`, `output_schema`, `annotations`, `meta`);
+its `to_h` is a copy.
+
+To leave a `define_tool`, `define_prompt` or `define_resource` block early,
+use `next value`. `return value` works too when the block is written in a
+method that has returned by the time the tool runs (a `build_server` method,
+say); written at the top level of a script, or in a method still running
+while the server answers, `return` keeps Ruby's meaning for a block (see
+[Differences](#differences-from-ruby-sdk)).
 
 If a required argument is missing, the answer is a result with
 `isError: true`. If a tool raises, the client gets `-32603 Internal error`
-without the exception's message, which is written to `$stderr`.
+without the exception's message, which is written to `$stderr`; a
+`MCP::Server::RequestError` it raises (such as `ResourceNotFoundError`) is
+answered with its own code, message and data, as ruby-sdk.
 
 ## Prompts
 
@@ -174,9 +203,11 @@ argument is answered with `-32602`, and a template that raises with `-32603`
 
 ## Resources
 
-A resource is listed with `MCP::Resource`, and read through one handler that
-gets the request's params as an `MCP::Args` (`params.str("uri")`) and returns
-an Array of `MCP::Resource::TextContents`:
+A resource is listed with `MCP::Resource` (its `uri` and `name` are required:
+nil raises `ArgumentError` at registration), and read through one handler
+that gets the request's params as an `MCP::Args` (`params.str("uri")`) and
+returns an Array of `MCP::Resource::TextContents`, or of Hashes in wire form
+(`{ uri: uri, mimeType: "text/plain", text: "..." }`):
 
 ```ruby
 rows = MCP::Resource.new(uri: "db://rows", name: "rows", description: "All rows", mime_type: "text/plain")
@@ -190,7 +221,8 @@ server.resources_read_handler do |params, server_context|
 end
 ```
 
-Raise `MCP::Server::ResourceNotFoundError` for a URI the handler does not know.
+Raise `MCP::Server::ResourceNotFoundError` for a URI the handler does not know
+(`ResourceNotFoundError.new(uri, params)`, as in ruby-sdk, works too).
 
 A single resource can also be defined, and listed, with a block that takes the
 URI and returns its text:
@@ -251,7 +283,10 @@ This is a sketch: authentication, `Origin` checks and the rest of the HTTP
 side are up to the application.
 
 `handle_json` keeps nothing of a request on the server, so the handler threads
-may share one `MCP::Server`. Its `server_context` is fixed at `Server.new` and
+may share one `MCP::Server`. Without an `MCP::ServerSession`, nothing is kept
+of the connection either, so a second `initialize` is answered like the first;
+keep a `ServerSession` per MCP session (and call its `handle_json`) for
+ruby-sdk's refusal. Its `server_context` is fixed at `Server.new` and
 read-only: there is no writer, and a tool cannot tell which request it is
 answering. When the answer depends on who is asking (a bearer token naming an
 organization, say), build the server for that caller. Building one is cheap
@@ -282,6 +317,16 @@ answer = build_server(org_id).handle_json(request.body)
   `(args, server_context)`. The argument names come from JSON at run time, so
   they cannot become typed keywords under Spinel.
 - A `define_resource` block takes `(uri, server_context)` and returns a String.
+- ruby-sdk turns a `define_tool` / `define_prompt` / `define_resource` block
+  into a method, so `return` in it returns its value and `self` in it is the
+  tool (prompt, resource) class. Neither can be done for a block under
+  Spinel: here `self` is that of the code that wrote the block, and `return`
+  gives the block's value only when it reaches the call as a LocalJumpError,
+  that is when the method that wrote the block has returned (CRuby and Spinel
+  alike). At the top level of a script CRuby ends the script and Spinel gives
+  the value; in a method still running, both return from that method. Use
+  `next value` to leave such a block early. (A `return` in a `define_prompt`
+  block therefore works here where ruby-sdk answers `-32603`.)
 - A `resources_read_handler` block takes `(params, server_context)`, where
   `params` is an `MCP::Args` (`params.str("uri")`, not `params[:uri]`).
 - `resources/read` tries a `define_resource` block for the URI first, then the
@@ -294,10 +339,19 @@ answer = build_server(org_id).handle_json(request.body)
 - JSON-RPC batches are refused with `-32600 Invalid Request`.
 - Arguments are not validated against the JSON Schema. The schema is
   advertised, and only missing required arguments are reported.
+- A tool's schemas are checked against the JSON Schema metaschema for
+  `type`, `required`, `properties` and `items` only (in the root and under
+  `properties` and `items`), with ruby-sdk's messages; ruby-sdk checks every
+  keyword. Annotation hints are read as booleans (`MCP::J.bool`); ruby-sdk
+  sends what it was given.
+- `MCP::Server#handle_json` alone keeps no connection state, so it answers a
+  second `initialize`; `MCP::ServerSession#handle_json` (used by the stdio
+  transport) refuses it, as ruby-sdk's session does.
 - The stdio transport has no cap on the size of a line and no quiet Ctrl-C
   handling.
-- The stdio transport sets UTF-8 on `$stdin` and `$stdout` when it serves
-  them; a stream passed as `input:` or `output:` keeps its encoding.
+- The stdio transport sets UTF-8 on the process's standard streams (`STDIN`
+  and `STDOUT`) when it serves them; a stream passed as `input:` or
+  `output:` keeps its encoding.
 
 Not included: the client, OAuth, Streamable HTTP sessions and SSE, tasks,
 skills, apps, elicitation, sampling, roots, completions, progress,
@@ -307,12 +361,18 @@ cancellation, subscriptions, pagination, instrumentation, and `MCP.configure`.
 
 - Read arguments through `MCP::Args`: `str(key)`, `int(key)`, `float(key)`,
   `bool(key)`, `obj(key)`, `array(key)`, `key?(key)`, `keys`, `to_h` and
-  `[](key)`. Each typed accessor returns one type whatever the client sent: a
-  missing or wrong-typed value reads as `""`, `0`, `0.0`, `false`, `{}` or
-  `[]`, so use `key?` to tell absent apart.
+  `[](key)`, with a String or Symbol key. Each typed accessor returns one
+  type whatever the client sent: a missing or wrong-typed value reads as
+  `""`, `0`, `0.0`, `false`, `{}` or `[]`, so use `key?` to tell absent apart.
+  A String it returns may be changed (it is never a frozen literal).
+- `int` (and `MCP::J.int`) keeps Integers of at most 18 digits, and Strings
+  of at most 18 decimal digits; a larger number reads as `0` (the limit leaves
+  room for arithmetic that CRuby and Spinel answer alike). Keep larger ids as
+  Strings.
 - `server_context` is passed to every tool and prompt call unchanged. Narrow
   it to the type you expect before using it, for example
-  `MCP::J.int(MCP::J.obj(server_context)["org_id"])`.
+  `MCP::J.int(MCP::J.obj(server_context)["org_id"])` (an org id of at most 18
+  digits; use `MCP::J.str` for a larger one).
 
 ## Development
 

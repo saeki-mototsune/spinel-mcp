@@ -54,21 +54,38 @@ later.
     `instructions` for 2024-11-05.
   - `define_tool(name:, description:, input_schema:, ...) { |args, ctx| ... }`,
     `define_prompt`, `define_resource` block forms. A tool or prompt without
-    a name is refused at registration with ruby-sdk's `ArgumentError`
-    ("A tool must have a name to be registered. ...").
-  - `handle_json` holds no per-request state on the server, so threads may
-    share one server; `server_context` is fixed at `Server.new` (no writer):
-    a caller-dependent context means a server per caller.
+    a name (an anonymous prompt class included) is refused at registration
+    with ruby-sdk's `ArgumentError` ("A tool must have a name to be
+    registered. ..."); a resource with a nil `uri` or `name` likewise
+    ("A resource must have uri and name (URI): name is missing.").
+  - `handle_json(text, session = nil)` holds no per-request state on the
+    server, so threads may share one server; `server_context` is fixed at
+    `Server.new` (no writer): a caller-dependent context means a server per
+    caller. The per-connection state ruby-sdk keeps (a second `initialize`
+    is refused) lives in `MCP::ServerSession.new(server:)`, whose
+    `handle_json(text)` passes itself; the stdio transport makes one per
+    `open`. `handle_json` never raises.
   - Errors follow ruby-sdk's `JsonRpcHandler` exactly: the error object is
     `{"code", "message", "data"}` with the generic message and the detail in
     `data`; a response to a message whose id cannot be read has no `id`.
-    - not JSON: `-32700 "Parse error"`, no id
+    - not JSON (a blank stdio line included): `-32700 "Parse error"`, no id
     - not an object / no `jsonrpc: "2.0"` / bad method: `-32600 "Invalid Request"`
+    - an Integer id wider than 128 bits: `-32600`, data `"Request ID must be
+      an integer of at most 128 bits"`, no id
+    - a second `initialize` on one ServerSession: `-32600`, data
+      `"Invalid Request: Server already initialized"`
+    - `params._meta` present and not an object or null, on any served
+      method: `-32602`, message and data `"Invalid params: _meta must be an
+      object"`
+    - array params on `tools/list`, `prompts/list`, `resources/list`,
+      `resources/templates/list`: `-32602 "Invalid params"`
     - a JSON array (batch): `-32600 "Invalid Request"`, data
       `"Batches are not supported"` (deliberate difference: ruby-sdk still
       takes batches; protocol 2025-06-18 removed them)
     - unknown method: `-32601 "Method not found"`, data = the method name
-    - unknown tool: `-32602 "Invalid params"`, data `"Tool not found: NAME"`
+      (`""` included: only a missing data is left out)
+    - unknown tool (or a `name` that is not a String): `-32602 "Invalid
+      params"`, data `"Tool not found: NAME"`
     - unknown prompt: `-32602`, message and data both `"Prompt not found NAME"`
       (no colon, as ruby-sdk); a missing prompt argument likewise
       `"Missing required arguments: a, b"`
@@ -82,7 +99,11 @@ later.
     - an exception raised inside a tool: `-32603 "Internal error"`, data
       `"Internal error calling tool NAME"` (the exception message is not
       sent: CWE-209, as ruby-sdk); `MCP::Server.new(exception_reporter:)`
-      is not offered in v0.1 — the message goes to `$stderr` instead.
+      is not offered in v0.1 — the message goes to `$stderr` instead. A
+      `RequestError` a tool raises (`ResourceNotFoundError`) is answered as
+      raised.
+    - a result nested deeper than JSON writes (100 levels), or holding
+      itself: `-32603 "Internal error"` with the id and no data.
     - an exception raised inside any other method handler (a prompt
       template, a resource block or `resources_read_handler`, or a read
       handler result that is not an Array): `-32603 "Internal error"`, data
@@ -90,43 +111,54 @@ later.
     - only the last-resort guard around `handle_json` answers `-32603
       "Internal error"` with no data (and no id).
 - `MCP::Tool` — subclass with class-level DSL: `tool_name`, `title`,
-  `description`, `input_schema(properties:, required:)`, `output_schema`,
-  `annotations(...)`, `meta`; `self.call(args, server_context)`;
+  `description`, `input_schema` / `output_schema` (keywords or one Hash, any
+  JSON Schema keywords), `annotations(...)` (the five keywords, or an
+  `MCP::Tool::Annotations`; another key is an `ArgumentError`), `meta`;
+  `self.call(args, server_context)`;
   `MCP::Tool.define(...) { |args, ctx| }`, which returns an
-  `MCP::Tool::Defined` instance (not a `Class.new`). Its `input_schema:`,
+  `MCP::Tool::Defined` instance (not a `Class.new`) with the class form's
+  readers and a `to_h` that is a copy. Its `input_schema:`,
   `output_schema:` and `annotations:` Hashes take Symbol or String keys; a
   schema is emitted as ruby-sdk's `Schema#to_h`: `"$schema"` first (unless
   given), the given keys in their order, then `"type": "object"` when absent
   (for an output schema, when no root keyword such as `type`, `$ref` or
   `oneOf` is given). Default name is the snake_case of
   the class name (ruby-sdk's `handle_from_class_name`). Name validation as
-  ruby-sdk (1–128 chars, `[A-Za-z0-9_.-]`).
-- `MCP::Tool::Response.new(content, error: false, structured_content: nil)`
-  with `to_h`.
+  ruby-sdk (1–128 chars, `[A-Za-z0-9_.-]`). A schema whose `type`,
+  `required`, `properties` or `items` the metaschema refuses raises
+  ruby-sdk's `ArgumentError` ("Invalid JSON Schema: ...").
+- `MCP::Tool::Response.new(content = nil, error: false,
+  structured_content: nil)` with `to_h`; nil content is `[]`, `isError` a
+  boolean, and with no content given a non-object `structuredContent` is
+  also sent as its JSON text in `content` (ruby-sdk's fallback).
 - `MCP::Tool::Annotations` (read_only_hint, destructive_hint,
   idempotent_hint, open_world_hint, title).
 - `MCP::Prompt` (class DSL + `define`, which returns an
   `MCP::Prompt::Defined` instance; `MCP::Prompt::Argument`,
-  `MCP::Prompt::Message`, `MCP::Prompt::Result`), `MCP::Content::Text`.
+  `MCP::Prompt::Message`, `MCP::Prompt::Result`, whose messages may be
+  Hashes), `MCP::Content::Text`.
   `Prompt.arguments` is `[]` when none are declared.
 - `MCP::Resource.new(uri:, name:, title:, description:, mime_type:)` plus a
   read handler, `server.resources_read_handler { |params, server_context| }`
-  where `params` is an `MCP::Args`, returning
-  `Array[MCP::Resource::TextContents]`; `define_resource(uri:, name:, ...)
+  where `params` is an `MCP::Args`, returning an Array of
+  `MCP::Resource::TextContents` or wire-form Hashes;
+  `ResourceNotFoundError.new(uri, request = nil)`; `define_resource(uri:, name:, ...)
   { |uri, server_context| String }`. `resources/read` tries the
   `define_resource` block for the URI first, then the handler.
 - `MCP::Server::Transports::StdioTransport.new(server, input: $stdin,
-  output: $stdout).open`: one message per line in, answers out, stops at EOF
-  or `close`. UTF-8 is set on `$stdin`/`$stdout` only when they are the
-  streams served.
+  output: $stdout).open`: one message per line in (a blank one is answered
+  Parse error, as ruby-sdk), answers out, stops at EOF or `close`, on one
+  `MCP::ServerSession`. UTF-8 is set on `STDIN`/`STDOUT` only when they are
+  the streams served.
 - `MCP::ServerContext`-equivalent: the `server_context` given to
   `Server.new(server_context:)` is passed to every tool / prompt call
   unchanged (an app can pass an org id this way).
 - Typed argument access for Spinel: `MCP::Args` wraps the parsed
   `arguments` object and gives `str(key)`, `int(key)`, `float(key)`,
-  `bool(key)`, `obj(key)`, `array(key)`, `key?(key)`, `to_h`. Each returns
-  one type on every path (the `J` narrowing rules), so tool bodies never meet a
-  poly value.
+  `bool(key)`, `obj(key)`, `array(key)`, `key?(key)`, `to_h` (String or
+  Symbol keys). Each returns one type on every path (the `J` narrowing
+  rules), so tool bodies never meet a poly value; Strings are never frozen
+  literals. `int` keeps numbers of at most 18 digits (0 past that).
 - `MCP::J` helpers carry the narrowing (`J.obj/str/int/...`); user
   code uses them to narrow `server_context`.
 - Tests are `spin test` snapshot programs under `test/` (CRuby is the
@@ -186,8 +218,18 @@ objects (`MCP.configure`). Each is a later version if someone needs it.
    required arguments are reported.
 10. The stdio transport has no cap on the size of a line and no quiet Ctrl-C
     handling.
-11. The stdio transport sets UTF-8 on `$stdin` and `$stdout` when it serves
+11. The stdio transport sets UTF-8 on `STDIN` and `STDOUT` when it serves
     them; a stream passed as `input:` or `output:` keeps its encoding.
+12. ruby-sdk turns `define_*` blocks into methods (`return` gives the value,
+    `self` is the class). Under Spinel a block cannot become a method: `self`
+    stays the writer's, and `return` gives the value only when it reaches
+    the call as a LocalJumpError (the writing method has returned); at a
+    script's top level CRuby ends the script, and in a still-running method
+    both runtimes return from it. `next value` is the portable way out.
+13. Tool schemas are checked against the metaschema for `type`, `required`,
+    `properties` and `items` only; annotation hints are read as booleans.
+14. `Server#handle_json` without a `ServerSession` keeps no connection
+    state, so it answers a second `initialize`.
 
 ## Approaches considered
 
@@ -230,8 +272,9 @@ README differences section.
   `Prompt.define` return `MCP::Tool::Defined` / `MCP::Prompt::Defined`
   instances holding the definition and the block.
 - matz/spinel 2026.11.29 does not compile `set_encoding` on an ivar that
-  holds a File in one program path and a StringIO in another; the stdio
-  transport therefore calls it on `$stdin` / `$stdout` themselves.
+  holds a File in one program path and a StringIO in another, nor on
+  `$stdout` once the program has put a StringIO there; the stdio transport
+  therefore calls it on the `STDIN` / `STDOUT` constants.
 - Procs from blocks, keyword-argument constructors with defaults, poly
   Hashes through `JSON.generate`, `$stdin.gets` loops and
   `rescue JSON::ParserError` all work.

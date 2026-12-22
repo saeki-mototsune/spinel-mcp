@@ -48,9 +48,12 @@ module MCP
         given.nil? ? StringUtils.handle_from_class_name(name.to_s) : given
       end
 
-      # The `prompts/list` entry, keys in ruby-sdk's order.
+      # The `prompts/list` entry, keys in ruby-sdk's order. A class with no
+      # `prompt_name` and no name of its own (`Class.new(MCP::Prompt)`) has
+      # no name, and the server refuses it, as ruby-sdk.
       def mcp_definition
-        mcp_entry(mcp_name, @title, @description, mcp_argument_list(@arguments), @meta)
+        named = !@prompt_name.nil? || !name.to_s.empty?
+        mcp_entry(named ? mcp_name : nil, @title, @description, mcp_argument_list(@arguments), @meta)
       end
 
       def to_h
@@ -72,7 +75,8 @@ module MCP
       def define(name: nil, title: nil, description: nil, arguments: [], meta: nil, &block)
         given = name.nil? ? nil : name.to_s
         extra = meta.nil? ? nil : StringKeys.value(meta)
-        Defined.new(mcp_entry(given, title, description, mcp_argument_list(arguments), extra), &block)
+        Defined.new(mcp_entry(given, title, description, mcp_argument_list(arguments), extra), title, description,
+                    arguments.nil? ? [] : arguments, &block)
       end
 
       # One `prompts/list` entry; nil parts and an empty argument list are

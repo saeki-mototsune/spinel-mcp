@@ -52,16 +52,17 @@ module MCP
     # A String: "" for nil, an object or an array, `to_s` for numbers,
     # "true"/"false" for booleans. `v.to_s` rather than `v` in the String
     # branch: returning the narrowed poly value leaves the method untyped
-    # under Spinel.
+    # under Spinel. The texts it makes are new Strings, never literals
+    # (frozen under Spinel), so a caller may change them under both.
     def self.str(v)
       case v
-      when nil then ""
+      when nil then String.new
       when String then v.to_s
       when Integer then v.to_s
       when Float then v.to_s
-      when true then "true"
-      when false then "false"
-      else ""
+      when true then String.new("true")
+      when false then String.new("false")
+      else String.new
       end
     end
 

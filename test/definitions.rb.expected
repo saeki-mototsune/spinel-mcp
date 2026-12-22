@@ -1,0 +1,78 @@
+-- annotations: unknown keys refused, an Annotations taken as it is, nil left out
+ArgumentError: unknown keywords: :readOnlyHint, :destructiveHint
+ArgumentError: unknown keyword: :read_only
+ArgumentError: annotations must be a Hash or an MCP::Tool::Annotations
+{"name":"obj","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
+true
+{"name":"nils","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},"annotations":{"idempotentHint":false,"openWorldHint":true,"readOnlyHint":false}}
+{"name":"strs","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true,"title":"T"}}
+{"name":"object_notes","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":true,"readOnlyHint":false}}
+{"name":"nil_notes","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"title":"N"}}
+ArgumentError: unknown keyword: :readOnlyHint
+-- class-DSL schemas take what ruby-sdk takes
+{"name":"array_out","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"a":{"type":"string"}},"additionalProperties":false,"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"array","items":{"type":"integer"}}}
+{"name":"hash_schema","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"required":["q"],"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"string"},{"type":"integer"}]}}
+q
+{"$schema":"https://json-schema.org/draft/2020-12/schema","required":["b"],"properties":{"b":{"type":"integer"}},"type":"object"}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","required":["b"],"properties":{"b":{"type":"integer"}},"type":"object"}
+-- invalid schemas are refused, as ruby-sdk
+ArgumentError: Invalid JSON Schema: value at `/properties/a/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/properties/a/type` is not an array, value at `/required` is not an array
+ArgumentError: Invalid JSON Schema: value at `/items/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/items/type` is not an array, value at `/properties/a/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/properties/a/type` is not an array, value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array, value at `/required` is not an array
+ArgumentError: Invalid JSON Schema: value at `/required/0` is not a string, array items at `/required` are not unique
+ArgumentError: Invalid JSON Schema: value at `/properties` is not an object
+ArgumentError: Invalid JSON Schema: value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"], value at `/properties/a` is not one of the types: ["object", "boolean"]
+ArgumentError: Invalid JSON Schema: value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"], value at `/items` is not one of the types: ["object", "boolean"]
+ArgumentError: Invalid JSON Schema: value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type/1` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"]
+ArgumentError: Invalid JSON Schema: value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], array size at `/type` is less than: 1
+ArgumentError: Invalid JSON Schema: value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], array items at `/type` are not unique
+ArgumentError: Invalid JSON Schema: value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array
+ArgumentError: Invalid JSON Schema: value at `/properties/a~1b~0/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/properties/a~1b~0/type` is not an array
+accepted
+ArgumentError: Invalid JSON Schema: value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array
+ArgumentError: Invalid JSON Schema: value at `/properties/a/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/properties/a/type` is not an array
+-- return in a define block, written in a method that has returned
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"empty"}],"isError":false}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"q=x"}],"isError":false}}
+{"jsonrpc":"2.0","id":3,"result":{"description":"early","messages":[]}}
+{"jsonrpc":"2.0","id":4,"result":{"description":"late","messages":[]}}
+{"jsonrpc":"2.0","id":5,"result":{"contents":[{"uri":"file:///guard","text":"early"}]}}
+-- next works anywhere
+{"jsonrpc":"2.0","id":6,"result":{"content":[{"type":"text","text":"empty"}],"isError":false}}
+{"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"q=y"}],"isError":false}}
+-- Defined: a copy from to_h, and the readers of the class form
+{"jsonrpc":"2.0","id":8,"result":{"tools":[{"name":"guard","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}},{"name":"reader","title":"R","description":"reads","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"r":{"type":"string"}},"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true},"_meta":{"k":"v"}}]}}
+reader
+R
+reads
+{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"type":"object"}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"r":{"type":"string"}},"type":"object"}
+{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}
+{"k":"v"}
+true
+true
+true
+true
+{"name":"p","title":"P","description":"pd","arguments":[{"name":"who","required":true}],"_meta":{"m":1}}
+p
+P
+pd
+who
+{"m":1}
+0
+-- registration refuses nameless prompts and resources without uri or name
+ArgumentError: A prompt must have a name to be registered. Pass `name:` or use `prompt_name` to assign one.
+given
+ArgumentError: A resource must have uri and name (db://a): name is missing.
+ArgumentError: A resource must have uri and name (n): uri is missing.
+ArgumentError: A resource must have uri and name: uri, name are missing.
+ArgumentError: A resource must have uri and name (db://b): name is missing.
+1
+-- Args take Symbol keys; the Strings J makes may be changed
+ann 2 1.5 true
+{"k":1} [1] true 2
+ (guest)
+true!
+filled
+true
+{"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"hello ann key?=true"}],"isError":false}}
+{"jsonrpc":"2.0","id":10,"result":{"content":[{"type":"text","text":"Missing required arguments: who"}],"isError":true}}

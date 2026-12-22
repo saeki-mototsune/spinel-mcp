@@ -3,6 +3,7 @@ require_relative "args"
 require_relative "string_utils"
 require_relative "string_keys"
 require_relative "tool/annotations"
+require_relative "tool/schema_check"
 require_relative "tool/response"
 require_relative "tool/defined"
 
@@ -19,6 +20,8 @@ module MCP
     # Root keywords that already give an output schema its shape, so no
     # `"type": "object"` is added (ruby-sdk's OutputSchema).
     OUTPUT_ROOT_KEYWORDS = ["type", "$ref", "$dynamicRef", "oneOf", "anyOf", "allOf", "not", "if", "const", "enum"]
+    # The keywords of Annotations.new; any other is refused, as ruby-sdk.
+    ANNOTATION_KEYS = ["title", "read_only_hint", "destructive_hint", "idempotent_hint", "open_world_hint"]
 
     class << self
       def tool_name(value = nil)
@@ -39,20 +42,23 @@ module MCP
         @description
       end
 
-      def input_schema(properties: nil, required: nil)
-        @input_schema = mcp_schema(properties, required) unless properties.nil? && required.nil?
+      # The schema as a Hash, Symbol or String keys, or as keywords
+      # (`input_schema(properties: {...}, required: [...])`), as ruby-sdk;
+      # the wire form is the same as Tool.define's.
+      def input_schema(value = nil)
+        @input_schema = mcp_given_schema(value, false) unless value.nil?
         mcp_input_schema
       end
 
-      def output_schema(properties: nil, required: nil)
-        @output_schema = mcp_schema(properties, required) unless properties.nil? && required.nil?
+      def output_schema(value = nil)
+        @output_schema = mcp_given_output_schema(value) unless value.nil?
         @output_schema
       end
 
-      def annotations(title: nil, read_only_hint: nil, destructive_hint: nil, idempotent_hint: nil, open_world_hint: nil)
-        unless title.nil? && read_only_hint.nil? && destructive_hint.nil? && idempotent_hint.nil? && open_world_hint.nil?
-          @annotations = Annotations.mcp_build(title, read_only_hint, destructive_hint, idempotent_hint, open_world_hint)
-        end
+      # The annotations as keywords (or a Hash) of Annotations.new, or an
+      # MCP::Tool::Annotations. Returns the MCP::Tool::Annotations.
+      def annotations(value = nil)
+        @annotations = mcp_given_annotations(value) unless value.nil?
         @annotations
       end
 
@@ -81,6 +87,13 @@ module MCP
         J.array(mcp_input_schema["required"]).map { |v| J.str(v) }
       end
 
+      # The input schema in wire form (`input_schema` without an argument
+      # reads the same).
+      def mcp_input_schema
+        stored = @input_schema
+        stored.nil? ? mcp_given_schema(nil, false) : stored
+      end
+
       def call(args, server_context)
         raise NotImplementedError, "Subclasses must implement call"
       end
@@ -91,11 +104,12 @@ module MCP
       def define(name: nil, title: nil, description: nil, input_schema: nil, output_schema: nil, annotations: nil, meta: nil, &block)
         given = name.to_s
         validate_name!(given) unless name.nil?
-        input = input_schema.nil? ? mcp_schema(nil, nil) : mcp_given_schema(input_schema, false)
-        output = output_schema.nil? ? nil : mcp_given_schema(output_schema, true)
+        input = mcp_given_schema(input_schema, false)
+        output = output_schema.nil? ? nil : mcp_given_output_schema(output_schema)
         notes = annotations.nil? ? nil : mcp_given_annotations(annotations)
         extra = meta.nil? ? nil : StringKeys.value(meta)
-        Defined.new(mcp_entry(given, title, description, input, output, notes, extra), &block)
+        entry = mcp_entry(given, title, description, input, output, notes.nil? ? nil : notes.mcp_h, extra)
+        Defined.new(entry, title, description, notes, &block)
       end
 
       # The tool name rules of the MCP specification, messages as ruby-sdk.
@@ -126,11 +140,18 @@ module MCP
 
       private
 
-      # A schema Hash given to `define`, Symbol or String keys, in the wire
-      # form as ruby-sdk's Schema#to_h: the dialect first unless given, then
-      # the given keys in their order, then the root type when absent.
+      # A schema Hash, Symbol or String keys, in the wire form as ruby-sdk's
+      # Schema#to_h: the dialect first unless given, then the given keys in
+      # their order, then the root type when absent. nil (or a value that is
+      # not a Hash, which ruby-sdk ignores) is the default, empty schema.
+      # Raises ArgumentError, as ruby-sdk, for a schema whose `type`,
+      # `required`, `properties` or `items` the JSON Schema metaschema
+      # refuses (MCP::Tool::SchemaCheck).
       def mcp_given_schema(schema, output)
         given = J.obj(StringKeys.value(schema))
+        errors = SchemaCheck.errors(given)
+        raise ArgumentError, "Invalid JSON Schema: " + errors.join(", ") unless errors.empty?
+
         h = J.empty_hash
         h["$schema"] = SCHEMA_DIALECT unless given.key?("$schema")
         given.each { |k, v| h[k] = v }
@@ -139,35 +160,52 @@ module MCP
         h
       end
 
-      # An annotations Hash given to `define`, Symbol or String keys.
-      def mcp_given_annotations(annotations)
-        given = J.obj(StringKeys.value(annotations))
-        title = given.key?("title") ? J.str(given["title"]) : nil
-        Annotations.mcp_build(title, mcp_hint(given, "read_only_hint"), mcp_hint(given, "destructive_hint"),
-                              mcp_hint(given, "idempotent_hint"), mcp_hint(given, "open_world_hint")).mcp_h
+      # An output schema; one that is not a Hash is none, as ruby-sdk
+      # ignores it.
+      def mcp_given_output_schema(schema)
+        return nil unless J.shape(StringKeys.value(schema)) == "object"
+
+        mcp_given_schema(schema, true)
       end
 
-      # A hint given as true or false; nil when absent, for its default.
-      def mcp_hint(given, key)
-        return nil unless given.key?(key)
+      # Annotations given as a Hash (Symbol or String keys) or as an
+      # MCP::Tool::Annotations. As ruby-sdk's `Annotations.new(**hash)`: a key
+      # other than the five is an ArgumentError, a hint not given takes its
+      # default, and one given as nil is left out.
+      def mcp_given_annotations(value)
+        case value
+        when Annotations then value
+        else
+          converted = StringKeys.value(value)
+          unless J.shape(converted) == "object"
+            raise ArgumentError, "annotations must be a Hash or an MCP::Tool::Annotations"
+          end
+
+          given = J.obj(converted)
+          unknown = given.keys.reject { |k| ANNOTATION_KEYS.include?(k) }
+          unless unknown.empty?
+            label = unknown.size == 1 ? "unknown keyword: " : "unknown keywords: "
+            raise ArgumentError, label + unknown.map { |k| ":" + k }.join(", ")
+          end
+
+          title = given.key?("title") && !given["title"].nil? ? J.str(given["title"]) : nil
+          Annotations.new(
+            title: title,
+            read_only_hint: mcp_hint(given, "read_only_hint", false),
+            destructive_hint: mcp_hint(given, "destructive_hint", true),
+            idempotent_hint: mcp_hint(given, "idempotent_hint", false),
+            open_world_hint: mcp_hint(given, "open_world_hint", true)
+          )
+        end
+      end
+
+      # A hint: its default when absent, nil when given as nil, else read as
+      # a boolean.
+      def mcp_hint(given, key, default)
+        return default unless given.key?(key)
+        return nil if given[key].nil?
 
         J.bool(given[key])
-      end
-
-      def mcp_input_schema
-        stored = @input_schema
-        stored.nil? ? mcp_schema(nil, nil) : stored
-      end
-
-      # The wire form as ruby-sdk: the dialect first, then the given keys,
-      # then the root type.
-      def mcp_schema(properties, required)
-        h = J.empty_hash
-        h["$schema"] = SCHEMA_DIALECT
-        h["properties"] = StringKeys.value(properties) unless properties.nil?
-        h["required"] = StringKeys.value(required) unless required.nil?
-        h["type"] = "object"
-        h
       end
     end
   end

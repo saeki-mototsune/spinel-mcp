@@ -127,3 +127,8 @@ filled
 true
 {"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"hello ann key?=true"}],"isError":false}}
 {"jsonrpc":"2.0","id":10,"result":{"content":[{"type":"text","text":"Missing required arguments: who"}],"isError":true}}
+-- annotation hints are sent as given, as ruby-sdk
+{"destructiveHint":1,"idempotentHint":[1,{"a":null}],"openWorldHint":{"x":"y"},"readOnlyHint":"yes","title":5}
+{"destructiveHint":false,"idempotentHint":false,"openWorldHint":true,"title":false}
+{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":1.5,"title":["a"]}
+{"destructiveHint":1,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":"yes","title":5}

@@ -275,3 +275,17 @@ end
 symbols = MCP::Server.new(name: "sym", tools: [SymbolTool])
 puts symbols.handle_json('{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"symbol_tool","arguments":{"who":"ann"}}}')
 puts symbols.handle_json('{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"symbol_tool","arguments":{}}}')
+
+puts "-- annotation hints are sent as given, as ruby-sdk"
+[
+  { read_only_hint: "yes", destructive_hint: 1, idempotent_hint: [1, { a: nil }], open_world_hint: { x: :y }, title: 5 },
+  { read_only_hint: nil, destructive_hint: false, title: false },
+  { title: ["a"], read_only_hint: 1.5 }
+].each do |notes|
+  puts JSON.generate(MCP::Tool.define(name: "given", annotations: notes).mcp_definition["annotations"])
+end
+class GivenNotes < MCP::Tool
+  annotations(read_only_hint: "yes", destructive_hint: 1, title: 5)
+end
+puts JSON.generate(GivenNotes.mcp_definition["annotations"])
+

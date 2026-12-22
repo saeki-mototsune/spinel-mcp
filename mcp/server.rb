@@ -82,21 +82,19 @@ module MCP
         @block = block
       end
 
-      # The contents of one read: one text with the block's String.
+      # What the block answers for one read.
       def mcp_read(uri, server_context)
         block = @block
         raise NotImplementedError, "Subclasses must implement contents" if block.nil?
 
-        text = ""
         begin
-          text = block.call(uri, server_context).to_s
+          block.call(uri, server_context)
         rescue LocalJumpError => e
           # `return` in the block, as for Tool::Defined#call.
           raise e unless e.reason == :return
 
-          text = e.exit_value.to_s
+          e.exit_value
         end
-        [Resource::TextContents.new(uri: uri, text: text, mime_type: @resource.mime_type)]
       end
     end
 
@@ -167,9 +165,11 @@ module MCP
       prompt
     end
 
-    # Registers a resource whose `resources/read` answers one text: the
-    # block's String (it takes the URI and the server context), with the
-    # resource's mimeType. Returns the resource.
+    # Registers a resource whose `resources/read` answers what the block (it
+    # takes the URI and the server context) returns: an
+    # MCP::Resource::TextContents, a Hash in wire form, or an Array of them;
+    # anything else is one text, its `to_s`, with the resource's mimeType.
+    # Returns the resource.
     def define_resource(uri:, name:, title: nil, description: nil, mime_type: nil, &block)
       resource = Resource.new(uri: uri, name: name, title: title, description: description, mime_type: mime_type)
       mcp_require_uri_and_name(resource)
@@ -641,7 +641,7 @@ module MCP
       defined = @defined_resources[uri]
       handler = @read_handler
       if !defined.nil?
-        defined.mcp_read(uri, @server_context).each { |c| list << c.mcp_h }
+        mcp_defined_contents(defined, uri).each { |c| list << c }
       elsif !handler.nil?
         mcp_handler_contents(handler, Args.new(params)).each { |c| list << mcp_contents_h(c) }
       elsif !@defined_resources.empty?
@@ -653,6 +653,24 @@ module MCP
     rescue StandardError, NotImplementedError => e
       $stderr.puts "MCP resource " + uri + " raised " + e.class.name.to_s + ": " + e.message.to_s
       raise RequestError.new(INTERNAL_ERROR, "Internal error", "Internal error handling resources/read request")
+    end
+
+    # The wire contents a `define_resource` block answered.
+    def mcp_defined_contents(defined, uri)
+      list = J.empty_array
+      value = defined.mcp_read(uri, @server_context)
+      case value
+      when Resource::TextContents then list << value.mcp_h
+      when Time then list << mcp_text_h(defined, uri, value.to_s)
+      when Hash then list << mcp_contents_h(value)
+      when Array then value.each { |item| list << mcp_contents_h(item) }
+      else list << mcp_text_h(defined, uri, value.to_s)
+      end
+      list
+    end
+
+    def mcp_text_h(defined, uri, text)
+      Resource::TextContents.new(uri: uri, text: text, mime_type: defined.resource.mime_type).mcp_h
     end
 
     # Calls the read handler; `return` in it as for Tool::Defined#call.

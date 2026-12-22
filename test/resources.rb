@@ -80,3 +80,25 @@ narrow = MCP::Server.new(name: "narrow", capabilities: { "tools" => {} })
 puts narrow.handle_json('{"jsonrpc":"2.0","id":1,"method":"resources/list"}')
 puts narrow.handle_json(read_text(2, '{"uri":"db://rows"}'))
 puts narrow.handle_json('{"jsonrpc":"2.0","id":3,"method":"resources/templates/list"}')
+
+# A define_resource block may answer contents itself, as ruby-sdk: a
+# TextContents, a Hash in wire form, or an Array of them.
+made_contents = MCP::Server.new(name: "c")
+made_contents.define_resource(uri: "db://one", name: "one") do |uri, ctx|
+  MCP::Resource::TextContents.new(uri: "db://x", text: "t", mime_type: "a/b")
+end
+made_contents.define_resource(uri: "db://two", name: "two", mime_type: "text/x") do |uri, ctx|
+  [MCP::Resource::TextContents.new(uri: "db://x", text: "t"), MCP::Resource::TextContents.new(uri: "db://y", text: "u")]
+end
+made_contents.define_resource(uri: "db://empty", name: "empty") { |uri, ctx| [] }
+made_contents.define_resource(uri: "db://hash", name: "hash") { |uri, ctx| { uri: "h", text: "v" } }
+made_contents.define_resource(uri: "db://hashes", name: "hashes") { |uri, ctx| [{ "uri" => "h", "blob" => "AA==" }] }
+made_contents.define_resource(uri: "db://mixed", name: "mixed") do |uri, ctx|
+  ["s", MCP::Resource::TextContents.new(uri: "db://y", text: "u")]
+end
+logged = StringIO.new
+$stderr = logged
+["one", "two", "empty", "hash", "hashes", "mixed"].each do |n|
+  puts made_contents.handle_json(read_text(1, '{"uri":"db://' + n + '"}'))
+end
+puts logged.string.start_with?("MCP resource db://mixed raised TypeError")

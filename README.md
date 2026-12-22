@@ -16,14 +16,14 @@ Once the package is published to spin-index:
 
 ```toml
 [dependencies]
-mcp = "~> 0.1"
+mcp = "~> 0.2"
 ```
 
 Or straight from git:
 
 ```toml
 [dependencies]
-mcp = { git = "https://github.com/saeki-mototsune/spinel-mcp", ref = "v0.1.0" }
+mcp = { git = "https://github.com/saeki-mototsune/spinel-mcp", ref = "v0.2.0" }
 ```
 
 ## Quick Start
@@ -74,6 +74,16 @@ $ spin build && build/bin/stdio
 {"jsonrpc":"2.0","id":"3","method":"tools/call","params":{"name":"example_tool","arguments":{"message":"Hello"}}}
 ```
 
+## Stdio transport
+
+`MCP::Server::Transports::StdioTransport.new(server, input: $stdin, output: $stdout, max_line_bytes: 4 * 1024 * 1024)`
+reads one message (or batch) per line and writes one answer per line. A line
+that reaches `max_line_bytes` (newline included) before its newline ends the
+connection: `open` returns without answering it or reading further, and
+nothing is logged. `max_line_bytes` must be a positive Integer
+(`ArgumentError` otherwise). `open` also returns, without a backtrace, on
+Ctrl-C.
+
 ## The server
 
 ```ruby
@@ -87,15 +97,18 @@ server = MCP::Server.new(
   tools: [ExampleTool],
   prompts: [],
   resources: [],
-  server_context: { "org_id" => 1 }
+  server_context: { "org_id" => 1 },
+  validate_tool_call_arguments: true   # the default
 )
 answer = server.handle_json(message_text)
 ```
 
-`handle_json` takes the text of one JSON-RPC message and returns the text of
-the answer, or `""` when there is nothing to answer (a notification, or a
-client's response). It never raises. `capabilities:` replaces the default
-capabilities Hash.
+`handle_json` takes the text of one JSON-RPC message, or of a batch (an Array
+of messages), and returns the text of the answer, or `""` when there is
+nothing to answer (a notification, or a batch of notifications). As in
+ruby-sdk, a batch is answered element by element, a single answer is returned
+alone rather than in an Array, and an empty batch is `-32600`. It never
+raises. `capabilities:` replaces the default capabilities Hash.
 
 The server keeps no state of a connection. What ruby-sdk keeps per
 connection (only that a second `initialize` is refused with `-32600`) lives
@@ -133,9 +146,16 @@ end
 (Symbol or String keys), with any JSON Schema keywords (`type`, `items`,
 `oneOf`, `additionalProperties`, ...). A schema JSON Schema refuses raises
 `ArgumentError` ("Invalid JSON Schema: ..."; see
-[Differences](#differences-from-ruby-sdk) for what is checked). `annotations` takes the five keywords of
-`MCP::Tool::Annotations` (another key raises `ArgumentError`) or an
-`MCP::Tool::Annotations`.
+[Differences](#differences-from-ruby-sdk) for what is checked). `annotations`
+takes the five keywords of `MCP::Tool::Annotations` (another key raises
+`ArgumentError`) or an `MCP::Tool::Annotations`; the values are sent as given.
+
+On `tools/call`, the arguments are checked against the input schema before the
+tool runs, as ruby-sdk: a failure is answered with a result with
+`isError: true` and the text `"Invalid arguments: ..."`, listing what is
+wrong. `validate_tool_call_arguments: false` on `MCP::Server.new` turns this
+off (it takes only `true` or `false`); missing required arguments are reported
+either way.
 
 `MCP::Tool::Response.new(content = nil, error: false, structured_content: nil)`:
 pass `error: true` (read as a boolean) for a failure the model should read.
@@ -225,7 +245,8 @@ Raise `MCP::Server::ResourceNotFoundError` for a URI the handler does not know
 (`ResourceNotFoundError.new(uri, params)`, as in ruby-sdk, works too).
 
 A single resource can also be defined, and listed, with a block that takes the
-URI and returns its text:
+URI and returns its text, an `MCP::Resource::TextContents`, a Hash in wire
+form, or an Array of those two:
 
 ```ruby
 server.define_resource(uri: "file:///readme", name: "readme", mime_type: "text/markdown") do |uri, server_context|
@@ -316,11 +337,18 @@ answer = build_server(org_id).handle_json(request.body)
   and the `define_tool` and `define_prompt` blocks, which take
   `(args, server_context)`. The argument names come from JSON at run time, so
   they cannot become typed keywords under Spinel.
-- A `define_resource` block takes `(uri, server_context)` and returns a String.
+- A `define_resource` block takes `(uri, server_context)`. It may return a
+  `TextContents`, a Hash, an Array of them, or anything else, which is sent as
+  one text (its `to_s`, with the resource's mimeType): a String or a number is
+  therefore answered where ruby-sdk answers `-32603`, and `nil` is the text
+  `""` where ruby-sdk sends `[{}]`. An Array holding anything but a
+  `TextContents` or a Hash (`[nil]`, say) is `-32603`, where ruby-sdk sends
+  `[{}]` for `[nil]`. `TextContents.new` does not require `mime_type:`.
 - ruby-sdk turns a `define_tool` / `define_prompt` / `define_resource` block
   into a method, so `return` in it returns its value and `self` in it is the
   tool (prompt, resource) class. Neither can be done for a block under
-  Spinel: here `self` is that of the code that wrote the block, and `return`
+  Spinel (`instance_exec` would set `self`, but the Spinel release, 2026.11.29,
+  miscompiles it): here `self` is that of the code that wrote the block, and `return`
   gives the block's value only when it reaches the call as a LocalJumpError,
   that is when the method that wrote the block has returned (CRuby and Spinel
   alike). At the top level of a script CRuby ends the script and Spinel gives
@@ -336,31 +364,68 @@ answer = build_server(org_id).handle_json(request.body)
 - Content items are Hashes with String keys (`{ "type" => "text", ... }`) or
   `MCP::Content::Text`. Symbol-keyed Hashes are accepted and converted.
 - There is no HTTP transport class; `handle_json` is the integration point.
-- JSON-RPC batches are refused with `-32600 Invalid Request`.
-- Arguments are not validated against the JSON Schema. The schema is
-  advertised, and only missing required arguments are reported.
-- A tool's schemas are checked against the JSON Schema metaschema, with
-  ruby-sdk's messages, for these keywords only: `type`, `enum`, `required`,
+- In a batch, a result too deeply nested to write fails that item alone
+  (`-32603` with its id), where ruby-sdk fails the whole batch with one
+  `-32603` without an id; a result that only just fits on its own also fits in
+  a batch.
+- `validate_tool_call_arguments` is a keyword of `MCP::Server.new`, fixed
+  there; ruby-sdk sets it on `MCP::Configuration`, which has a writer.
+- Schemas are checked, at definition and on `tools/call`, by a validator of
+  this library that knows these keywords: `type`, `enum`, `const`, `required`,
   `properties`, `additionalProperties`, `patternProperties`, `items`,
   `prefixItems`, `minItems`, `maxItems`, `uniqueItems`, `minLength`,
   `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`,
   `exclusiveMaximum`, `multipleOf`, `minProperties`, `maxProperties`,
-  `anyOf`, `oneOf`, `allOf`, `not`, `$ref`, `$defs` and `definitions`.
-  ruby-sdk checks every keyword. A `pattern` that is not a String raises
-  `ArgumentError` here and `TypeError` in ruby-sdk. A `patternProperties`
-  name using syntax Ruby has and ECMA-262 does not (`\Z`, `(?i)`, ...) is
-  accepted here, and a name `[]` or `[^]` is refused under Spinel only. A
-  Unicode property Spinel's engine lacks is not refused under Spinel. For a
-  `pattern` that does not compile, the message can differ when the pattern
-  is broken in unusual ways (an empty class `[]`, a cut-off `\c` or `\M`
-  escape, ...).
-- Annotation hints are read as booleans (`MCP::J.bool`); ruby-sdk
-  sends what it was given.
+  `anyOf`, `oneOf`, `allOf`, `not`, `$ref` (within the document), `$defs` and
+  `definitions`. Its messages are ruby-sdk's (json_schemer's).
+- Every other keyword is ignored, where ruby-sdk checks it: `if` / `then` /
+  `else`, `dependentRequired`, `dependentSchemas`, `dependencies`, `contains`,
+  `minContains`, `maxContains`, `propertyNames`, `unevaluatedItems`,
+  `unevaluatedProperties`, `$dynamicRef`, `$anchor` and `$id` (a `$ref` is
+  always read from the root of the schema). A `$schema` inside a subschema
+  does not change the dialect. (`format` is not checked on arguments by either.)
+  At definition, a wrong-shaped value of a keyword not listed above (`title: 5`,
+  say) is accepted, where ruby-sdk refuses it.
+- Where ruby-sdk fails while validating arguments (and answers `-32603`), the
+  call goes on: a `$ref` that leads nowhere (`#/$defs/missing`) checks nothing,
+  and a number too large for a Float (`1e400`) is simply not an `integer`.
+- A `$ref` cycle that does not move into the value (`{"$ref": "#"}`, two
+  `$defs` naming each other), or more than 50 `$ref`s in a row, checks nothing
+  at that point, so under `not` it reads as a match; ruby-sdk recurses until
+  the stack runs out.
+- Numbers are compared exactly only between two Integers, otherwise as
+  Floats; `multipleOf` with a divisor of more than 17 significant digits uses
+  Float division.
+- A value quoted inside a message is written as Ruby 3.3's `inspect` writes it
+  in a UTF-8 locale (`{"a"=>1}`, where ruby-sdk on Ruby 3.4 or later writes
+  `{"a" => 1}`); unassigned code points are not escaped.
+- A `pattern` that is not a String raises `ArgumentError` here and `TypeError`
+  in ruby-sdk.
+- Regular expressions (`pattern` and `patternProperties` names) are Ruby's,
+  rewritten for ECMA-262's `^`, `$`, `.`, `\s` and `\b`; a lookbehind holding
+  `$` is only approximated.
+  - Syntax Ruby has and ECMA-262 does not (`(?i)`, `(?>...)`, `a++`, `(?#...)`,
+    `\A`, `\z`, `\Z`, `\h`, `\a`, `\e`, `[[:alpha:]]`, `[a&&b]`, ...) is
+    accepted here, with Ruby's meaning; ruby-sdk refuses the schema.
+  - The names `[a-\d]` and `\u{110000}` are refused here and accepted by
+    ruby-sdk.
+  - Spinel's engine differs from CRuby's. Under Spinel some patterns CRuby
+    refuses are accepted (broken `\c`, `\C-` and `\M-` escapes, an unknown
+    `\p{...}` or a Unicode property the engine lacks), and a name `[]` or
+    `[^]` is refused.
+  - Under CRuby, `\C-$` and `\C-^` are refused, which ruby-sdk accepts.
+  - A pattern that was accepted but does not compile is ignored when
+    validating.
+  - The message for a `pattern` that does not compile can differ when it is
+    broken in unusual ways (an empty class `[]`, a cut-off `\c` or `\M`
+    escape, ...).
 - `MCP::Server#handle_json` alone keeps no connection state, so it answers a
   second `initialize`; `MCP::ServerSession#handle_json` (used by the stdio
   transport) refuses it, as ruby-sdk's session does.
-- The stdio transport has no cap on the size of a line and no quiet Ctrl-C
-  handling.
+- On Ctrl-C, the stdio transport's `open` just returns (a library should not
+  end its host); ruby-sdk prints "Exiting..." and exits with status 130. An
+  over-long line ends the connection as in ruby-sdk, but is not reported to any
+  exception reporter.
 - The stdio transport sets UTF-8 on the process's standard streams (`STDIN`
   and `STDOUT`) when it serves them; a stream passed as `input:` or
   `output:` keeps its encoding.

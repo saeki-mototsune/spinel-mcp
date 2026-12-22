@@ -27,7 +27,7 @@
 - `integer` vs `number`: `1.0` is an integer for JSON Schema, `1.5` is not; `true` is not a number.
 - `minLength`/`maxLength` on non-ASCII strings count code points ("日本" has length 2).
 - A batch mixing a notification, a request and an invalid element: answers only the request and the invalid element, in order.
-- A stdio line longer than `max_line_bytes`: answered as upstream, and the next line is still served.
+- A stdio line longer than `max_line_bytes`: answered as upstream (no answer; the connection ends).
 
 Each line has its test in the owning task.
 

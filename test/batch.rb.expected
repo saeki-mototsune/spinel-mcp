@@ -1,0 +1,54 @@
+-- empty, one answer (not in an array), none
+[]
+=> {"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request is an empty array"}}
+[{"jsonrpc":"2.0","id":1,"method":"ping"}]
+=> {"jsonrpc":"2.0","id":1,"result":{}}
+[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"}]
+=> {"jsonrpc":"2.0","id":1,"result":{}}
+[{"jsonrpc":"2.0","method":"notifications/initialized"}]
+=> 
+[{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","method":"notifications/initialized"}]
+=> 
+-- several answers, in order; a repeated id is answered twice
+[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","id":1,"method":"ping"}]
+=> [{"jsonrpc":"2.0","id":1,"result":{}},{"jsonrpc":"2.0","id":1,"result":{}}]
+[{"jsonrpc":"2.0","id":1,"method":"ping"},5,{"jsonrpc":"2.0","id":2,"method":"nope"}]
+=> [{"jsonrpc":"2.0","id":1,"result":{}},{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request must be an object"}},{"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"Method not found","data":"nope"}}]
+-- elements that are not request objects
+[5]
+=> {"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request must be an object"}}
+[null,[],"x",{}]
+=> [{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request must be an object"}},{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request must be an object"}},{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request must be an object"}},{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"JSON-RPC version must be 2.0"}}]
+[[{"jsonrpc":"2.0","id":1,"method":"ping"}]]
+=> {"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request must be an object"}}
+-- invalid notifications are answered, without an id
+[{"jsonrpc":"2.0","method":"nope"},{"jsonrpc":"1.0","method":"x"},{"jsonrpc":"2.0","id":null,"method":"ping"}]
+=> [{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"JSON-RPC version must be 2.0"}},{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request ID must not be null"}}]
+-- a client's response is an invalid request, alone or in a batch
+{"jsonrpc":"2.0","id":7,"result":{}}
+=> {"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+{"jsonrpc":"2.0","id":8,"error":{"code":1,"message":"m"}}
+=> {"jsonrpc":"2.0","id":8,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+{"jsonrpc":"2.0","result":{}}
+=> {"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+{"jsonrpc":"2.0","id":null,"result":{}}
+=> {"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request ID must not be null"}}
+{"id":9,"result":{}}
+=> {"jsonrpc":"2.0","id":9,"error":{"code":-32600,"message":"Invalid Request","data":"JSON-RPC version must be 2.0"}}
+[{"jsonrpc":"2.0","id":7,"result":{}}]
+=> {"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+[{"jsonrpc":"2.0","id":7,"result":{}},{"jsonrpc":"2.0","id":1,"method":"ping"}]
+=> [{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}},{"jsonrpc":"2.0","id":1,"result":{}}]
+-- a result that cannot be written fails alone
+[{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"bad_bytes"}},{"jsonrpc":"2.0","id":1,"method":"ping"}]
+=> [{"jsonrpc":"2.0","id":3,"error":{"code":-32603,"message":"Internal error"}},{"jsonrpc":"2.0","id":1,"result":{}}]
+-- a session is initialized once, within a batch too
+[{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"batch","version":"0.1.0"}}},{"jsonrpc":"2.0","id":2,"error":{"code":-32600,"message":"Invalid Request","data":"Invalid Request: Server already initialized"}}]
+[{"jsonrpc":"2.0","id":3,"error":{"code":-32600,"message":"Invalid Request","data":"Invalid Request: Server already initialized"}},{"jsonrpc":"2.0","id":1,"result":{}}]
+-- over stdio a batch is answered on one line
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"batch","version":"0.1.0"}}}
+[{"jsonrpc":"2.0","id":1,"result":{}},{"jsonrpc":"2.0","id":2,"error":{"code":-32600,"message":"Invalid Request","data":"Invalid Request: Server already initialized"}}]
+{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request is an empty array"}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+[{"jsonrpc":"2.0","id":8,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}},{"jsonrpc":"2.0","id":1,"result":{}}]
+{"jsonrpc":"2.0","id":1,"result":{}}

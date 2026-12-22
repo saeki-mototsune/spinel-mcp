@@ -189,8 +189,9 @@ module MCP
       @read_handler = block
     end
 
-    # One JSON-RPC message in, the answer's JSON text out; "" for none. It
-    # keeps no state of the request on the server, so threads may share one.
+    # One JSON-RPC message or batch in, the answer's JSON text out; "" for
+    # none. It keeps no state of the request on the server, so threads may
+    # share one.
     # `session` (an MCP::ServerSession) is the connection the message came
     # on, for the state ruby-sdk keeps per connection: only that a second
     # `initialize` is refused. Without one, every message stands alone.
@@ -202,15 +203,11 @@ module MCP
         return mcp_failure(J.null, false, PARSE_ERROR, "Parse error", "Invalid JSON")
       end
 
-      shape = J.shape(parsed)
-      # Deliberate difference from ruby-sdk, which still takes batches:
-      # protocol 2025-06-18 removed them.
-      return mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Batches are not supported") if shape == "array"
-      unless shape == "object"
-        return mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request must be an array or a hash")
+      case J.shape(parsed)
+      when "object" then mcp_request(J.obj(parsed), session)
+      when "array" then mcp_batch(J.array(parsed), session)
+      else mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request must be an array or a hash")
       end
-
-      mcp_request(J.obj(parsed), session)
     rescue StandardError
       # Last-resort guard, as ruby-sdk: no id, no data.
       mcp_failure(J.null, false, INTERNAL_ERROR, "Internal error", nil)
@@ -253,11 +250,29 @@ module MCP
       raise ArgumentError, "A tool must have a name to be registered. Pass `name:` or use `tool_name` to assign one."
     end
 
+    # A batch, answered as ruby-sdk's JsonRpcHandler.handle: each element in
+    # turn, one answer alone, several in an array, "" for none. The answers
+    # are JSON texts already, so one that could not be written fails alone.
+    def mcp_batch(requests, session)
+      return mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request is an empty array") if requests.empty?
+
+      answers = []
+      requests.each do |request|
+        answer =
+          if J.shape(request) == "object"
+            mcp_request(J.obj(request), session)
+          else
+            mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request must be an object")
+          end
+        answers << answer unless answer.empty?
+      end
+      return "" if answers.empty?
+
+      answers.size == 1 ? answers[0] : "[" + answers.join(",") + "]"
+    end
+
     # One request object, checked as ruby-sdk's JsonRpcHandler#process_request.
     def mcp_request(message, session)
-      # A client's response to a request of ours (we send none).
-      return "" if !message.key?("method") && (message.key?("result") || message.key?("error"))
-
       id = message["id"]
       id_shape = J.shape(id)
       # A String id that is not valid UTF-8 cannot be written back, and an

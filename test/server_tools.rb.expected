@@ -1,0 +1,30 @@
+MCP tool boom raised RuntimeError: secret
+MCP tool fails raised ArgumentError: inner
+ctx
+{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"echo_tool","description":"Echoes the message","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}},{"name":"boom","description":"Always fails","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}},{"name":"pair","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"a":{"type":"integer"},"b":{"type":"integer"}},"required":["a","b"],"type":"object"}},{"name":"ctx","description":"reads the context","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}]}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"echo 日本語"}],"isError":false}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Missing required arguments: message"}],"isError":true}}
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"Missing required arguments: message"}],"isError":true}}
+{"jsonrpc":"2.0","id":5,"result":{"content":[{"type":"text","text":"Missing required arguments: a"}],"isError":true}}
+{"jsonrpc":"2.0","id":6,"result":{"content":[{"text":"5","type":"text"}],"isError":false,"structuredContent":{"sum":5}}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: zz"}}
+{"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: "}}
+{"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Invalid params","data":"Invalid arguments: expected an object"}}
+{"jsonrpc":"2.0","id":10,"error":{"code":-32602,"message":"Invalid params","data":"Invalid arguments: expected an object"}}
+{"jsonrpc":"2.0","id":11,"result":{"content":[{"type":"text","text":"Missing required arguments: message"}],"isError":true}}
+{"jsonrpc":"2.0","id":12,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":13,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":14,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool boom"}}
+{"jsonrpc":"2.0","id":15,"result":{}}
+{"jsonrpc":"2.0","id":16,"result":{"content":[{"type":"text","text":"5"}],"isError":false}}
+
+{"jsonrpc":"2.0","id":"s-1","result":{"content":[{"type":"text","text":"echo id"}],"isError":false}}
+echo_tool,boom,pair,ctx
+Tool names should be unique. Use `tool_name` to assign unique names to:
+echo_tool
+Tool names should be unique. Use `tool_name` to assign unique names to:
+boom
+{"jsonrpc":"2.0","id":17,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool fails"}}
+{"jsonrpc":"2.0","id":18,"result":{}}
+{"jsonrpc":"2.0","id":1,"result":{"tools":[]}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: echo_tool"}}

@@ -91,3 +91,18 @@ puts plain.handle_json(call_text(2, '{"name":"echo_tool"}'))
 
 puts "stderr:"
 print captured.string
+
+# A tool without a name is refused at registration, as ruby-sdk.
+begin
+  server.define_tool(description: "nameless") { |args, ctx| MCP::Tool::Response.new([]) }
+  puts "accepted"
+rescue ArgumentError => e
+  puts e.message
+end
+begin
+  MCP::Server.new(name: "n", tools: [MCP::Tool.define(description: "nameless")])
+  puts "accepted"
+rescue ArgumentError => e
+  puts e.message
+end
+puts server.tools.key?("")

@@ -29,3 +29,6 @@ boom
 stderr:
 MCP tool boom raised RuntimeError: secret
 MCP tool fails raised ArgumentError: inner
+A tool must have a name to be registered. Pass `name:` or use `tool_name` to assign one.
+A tool must have a name to be registered. Pass `name:` or use `tool_name` to assign one.
+false

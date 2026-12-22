@@ -51,6 +51,17 @@ end
 puts "stderr:"
 print captured.string
 
+# A handler whose result is not an Array is answered as a handler that
+# raises, and logged.
+logged = StringIO.new
+$stderr = logged
+odd = MCP::Server.new(name: "odd")
+odd.resources_read_handler do |params, ctx|
+  MCP::Resource::TextContents.new(uri: params.str("uri"), text: "one")
+end
+puts odd.handle_json(read_text(16, '{"uri":"db://one"}'))
+puts logged.string.start_with?("MCP resource db://one raised NoMethodError")
+
 # Defined resources only: an unknown URI is not found.
 only_defined = MCP::Server.new(name: "d")
 only_defined.define_resource(uri: "file:///a", name: "a") { |uri, ctx| "a" }

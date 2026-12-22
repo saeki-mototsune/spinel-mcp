@@ -19,6 +19,8 @@ db://rows,file:///readme,file:///plain,file:///fails
 stderr:
 MCP resource file:///fails raised ArgumentError: inner
 MCP resource db://boom raised RuntimeError: secret
+{"jsonrpc":"2.0","id":16,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling resources/read request"}}
+true
 {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Resource not found: file:///b","data":{"uri":"file:///b"}}}
 {"jsonrpc":"2.0","id":2,"result":{"contents":[{"uri":"file:///a","text":"a"}]}}
 {"jsonrpc":"2.0","id":1,"result":{"contents":[]}}

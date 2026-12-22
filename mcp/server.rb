@@ -105,7 +105,7 @@ module MCP
       @read_handler = nil
       @capabilities = capabilities.nil? ? mcp_default_capabilities : J.obj(StringKeys.value(capabilities))
       @logging_level = ""
-      @parsed = false
+      tools.each { |t| mcp_require_tool_name(t.mcp_name) }
       names = tools.map { |t| t.mcp_name }
       duplicated = names.select { |n| names.count(n) >= 2 }.uniq
       raise ToolNotUnique, duplicated unless duplicated.empty?
@@ -126,6 +126,7 @@ module MCP
       tool = Tool.define(name: name, title: title, description: description, input_schema: input_schema,
                          output_schema: output_schema, annotations: annotations, meta: meta, &block)
       tool_name = tool.mcp_name
+      mcp_require_tool_name(tool_name)
       raise ToolNotUnique, [tool_name] if @tools.key?(tool_name)
 
       @tools[tool_name] = tool
@@ -164,10 +165,15 @@ module MCP
       @read_handler = block
     end
 
-    # One JSON-RPC message in, the answer's JSON text out; "" for none.
+    # One JSON-RPC message in, the answer's JSON text out; "" for none. It
+    # keeps no state of the request on the server, so threads may share one.
     def handle_json(text)
-      parsed = mcp_parse(text)
-      return mcp_failure(J.null, false, PARSE_ERROR, "Parse error", "Invalid JSON") unless @parsed
+      parsed = J.null
+      begin
+        parsed = JSON.parse(text)
+      rescue StandardError # JSON::ParserError and anything else the parser raises
+        return mcp_failure(J.null, false, PARSE_ERROR, "Parse error", "Invalid JSON")
+      end
 
       shape = J.shape(parsed)
       # Deliberate difference from ruby-sdk, which still takes batches:
@@ -185,12 +191,11 @@ module MCP
 
     private
 
-    def mcp_parse(text)
-      @parsed = true
-      JSON.parse(text)
-    rescue StandardError # JSON::ParserError and anything else the parser raises
-      @parsed = false
-      J.null
+    # Refuses a tool without a name, as ruby-sdk's validate!.
+    def mcp_require_tool_name(tool_name)
+      return unless tool_name.empty?
+
+      raise ArgumentError, "A tool must have a name to be registered. Pass `name:` or use `tool_name` to assign one."
     end
 
     # One request object, checked as ruby-sdk's JsonRpcHandler#process_request.
@@ -477,26 +482,28 @@ module MCP
         raise RequestError.new(INVALID_PARAMS, "Invalid params", "Missing or invalid uri")
       end
 
-      uri = J.str(uri_value)
-      list = J.empty_array
-      mcp_resource_contents(uri, params).each { |c| list << c.mcp_h }
       out = J.empty_hash
-      out["contents"] = list
+      out["contents"] = mcp_resource_contents(J.str(uri_value), params)
       out
     end
 
-    # A `define_resource` block for the URI first, then the
-    # `resources_read_handler`. Without either, as ruby-sdk: not found when
-    # any resource was defined with a block, else no contents.
+    # The wire contents of one read: a `define_resource` block for the URI
+    # first, then the `resources_read_handler`. Without either, as ruby-sdk:
+    # not found when any resource was defined with a block, else no
+    # contents. A result that is not an Array of contents is logged and
+    # answered as a handler that raises.
     def mcp_resource_contents(uri, params)
+      list = J.empty_array
       defined = @defined_resources[uri]
-      return defined.mcp_read(uri, @server_context) unless defined.nil?
-
       handler = @read_handler
-      return handler.call(Args.new(params), @server_context) unless handler.nil?
-      raise ResourceNotFoundError, uri unless @defined_resources.empty?
-
-      []
+      if !defined.nil?
+        defined.mcp_read(uri, @server_context).each { |c| list << c.mcp_h }
+      elsif !handler.nil?
+        handler.call(Args.new(params), @server_context).each { |c| list << c.mcp_h }
+      elsif !@defined_resources.empty?
+        raise ResourceNotFoundError, uri
+      end
+      list
     rescue RequestError => e
       raise e
     rescue StandardError, NotImplementedError => e

@@ -1,0 +1,33 @@
+plain
+greeting,broken,unwritten,plain,fails
+{"jsonrpc":"2.0","id":1,"result":{"prompts":[{"name":"greeting","description":"Greets someone","arguments":[{"name":"name","description":"who to greet","required":true}]},{"name":"broken"},{"name":"unwritten"},{"name":"plain","description":"no arguments"},{"name":"fails"}]}}
+{"jsonrpc":"2.0","id":2,"result":{"description":"greeting","messages":[{"role":"user","content":{"text":"こんにちは、太郎","type":"text"}}]}}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"Missing required arguments: name","data":"Missing required arguments: name"}}
+{"jsonrpc":"2.0","id":4,"error":{"code":-32602,"message":"Missing required arguments: name","data":"Missing required arguments: name"}}
+{"jsonrpc":"2.0","id":5,"error":{"code":-32602,"message":"Prompt not found nope","data":"Prompt not found nope"}}
+{"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Prompt not found ","data":"Prompt not found "}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Invalid params","data":"Invalid arguments: expected an object"}}
+{"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Invalid params","data":"Invalid arguments: expected an object"}}
+{"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Missing required arguments: name","data":"Missing required arguments: name"}}
+{"jsonrpc":"2.0","id":10,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":11,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":12,"result":{"messages":[{"role":"assistant","content":{"type":"text","text":"plain サーバ"}}]}}
+{"jsonrpc":"2.0","id":13,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling prompts/get request"}}
+{"jsonrpc":"2.0","id":14,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling prompts/get request"}}
+{"jsonrpc":"2.0","id":15,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling prompts/get request"}}
+{"jsonrpc":"2.0","id":16,"result":{}}
+{"jsonrpc":"2.0","id":17,"error":{"code":-32602,"message":"Prompt not found 5","data":"Prompt not found 5"}}
+{"jsonrpc":"2.0","id":"s-1","result":{"description":"greeting","messages":[{"role":"user","content":{"text":"こんにちは、id","type":"text"}}]}}
+
+{"jsonrpc":"2.0","id":18,"error":{"code":-32602,"message":"Prompt not found �","data":"Prompt not found �"}}
+{"jsonrpc":"2.0","id":19,"error":{"code":-32603,"message":"Internal error"}}
+stderr:
+MCP prompt broken raised RuntimeError: secret
+MCP prompt unwritten raised NotImplementedError: Subclasses must implement template
+MCP prompt fails raised ArgumentError: inner
+A prompt must have a name to be registered. Pass `name:` or use `prompt_name` to assign one.
+A prompt must have a name to be registered. Pass `name:` or use `prompt_name` to assign one.
+{"jsonrpc":"2.0","id":1,"result":{"prompts":[]}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32602,"message":"Prompt not found greeting","data":"Prompt not found greeting"}}
+{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found","data":"Server does not support prompts (required for prompts/list)"}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"Method not found","data":"Server does not support prompts (required for prompts/get)"}}

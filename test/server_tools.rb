@@ -1,4 +1,9 @@
 require "mcp"
+require "stringio"
+
+# What the server writes to $stderr, printed at the end so the order is fixed.
+captured = StringIO.new
+$stderr = captured
 
 class EchoTool < MCP::Tool
   description "Echoes the message"
@@ -83,3 +88,6 @@ puts server.handle_json('{"jsonrpc":"2.0","id":18,"method":"ping"}')
 plain = MCP::Server.new(name: "p")
 puts plain.handle_json('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
 puts plain.handle_json(call_text(2, '{"name":"echo_tool"}'))
+
+puts "stderr:"
+print captured.string

@@ -3,6 +3,8 @@ require "mcp/j"
 require "mcp/args"
 require "mcp/string_keys"
 require "mcp/tool"
+require "mcp/prompt"
+require "mcp/resource"
 
 module MCP
   # Raised by Server.new / define_tool when two tools share a name; the
@@ -21,7 +23,9 @@ module MCP
   #
   # Tools are tool classes or MCP::Tool::Defined instances; the server calls
   # them only through `mcp_name`, `mcp_definition`, `mcp_required` and
-  # `call(args, server_context)`.
+  # `call(args, server_context)`. Prompts likewise (MCP::Prompt classes or
+  # MCP::Prompt::Defined), through `template(args, server_context)` in place
+  # of `call`. Resources are MCP::Resource instances.
   class Server
     DEFAULT_VERSION = "0.1.0"
     PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -43,11 +47,47 @@ module MCP
         super(message)
         @code = code
         @data = data
+        @data_object = J.empty_hash
+      end
+
+      # `data` as an object, for errors that carry one (empty for none);
+      # it takes the place of `data`.
+      def data_object
+        @data_object
+      end
+    end
+
+    # Raised for a `resources/read` of a URI that does not exist, by the
+    # server or from a `resources_read_handler` block, as ruby-sdk's:
+    # Invalid Params with the URI in `data`.
+    class ResourceNotFoundError < RequestError
+      def initialize(uri)
+        super(INVALID_PARAMS, "Resource not found: " + uri.to_s, "")
+        @data_object["uri"] = uri.to_s
+      end
+    end
+
+    # A resource registered by `define_resource`, and its block.
+    class DefinedResource
+      attr_reader :resource
+
+      def initialize(resource, &block)
+        @resource = resource
+        @block = block
+      end
+
+      # The contents of one read: one text with the block's String.
+      def mcp_read(uri, server_context)
+        block = @block
+        raise NotImplementedError, "Subclasses must implement contents" if block.nil?
+
+        text = block.call(uri, server_context).to_s
+        [Resource::TextContents.new(uri: uri, text: text, mime_type: @resource.mime_type)]
       end
     end
 
     attr_reader :name, :version, :title, :description, :website_url, :instructions,
-                :server_context, :capabilities, :prompts, :resources, :logging_level
+                :server_context, :capabilities, :resources, :logging_level
 
     def initialize(name:, version: DEFAULT_VERSION, title: nil, description: nil, website_url: nil,
                    instructions: nil, tools: [], prompts: [], resources: [], server_context: nil,
@@ -59,18 +99,21 @@ module MCP
       @website_url = website_url
       @instructions = instructions
       @server_context = server_context
-      @prompts = prompts
-      @resources = resources
+      @resources = []
+      resources.each { |r| @resources << r }
+      @defined_resources = {}
+      @read_handler = nil
       @capabilities = capabilities.nil? ? mcp_default_capabilities : J.obj(StringKeys.value(capabilities))
       @logging_level = ""
       @parsed = false
-      @params_object = false
       names = tools.map { |t| t.mcp_name }
       duplicated = names.select { |n| names.count(n) >= 2 }.uniq
       raise ToolNotUnique, duplicated unless duplicated.empty?
 
       @tools = {}
       tools.each { |t| @tools[t.mcp_name] = t }
+      @prompts = {}
+      prompts.each { |p| mcp_add_prompt(p) }
     end
 
     # The tools by name.
@@ -87,6 +130,38 @@ module MCP
 
       @tools[tool_name] = tool
       tool
+    end
+
+    # The prompts by name.
+    def prompts
+      @prompts
+    end
+
+    # Defines a prompt with MCP::Prompt.define and registers it; returns it. A
+    # prompt of a name already registered takes its place, as ruby-sdk.
+    def define_prompt(name: nil, title: nil, description: nil, arguments: [], meta: nil, &block)
+      prompt = Prompt.define(name: name, title: title, description: description, arguments: arguments, meta: meta, &block)
+      mcp_add_prompt(prompt)
+      prompt
+    end
+
+    # Registers a resource whose `resources/read` answers one text: the
+    # block's String (it takes the URI and the server context), with the
+    # resource's mimeType. Returns the resource.
+    def define_resource(uri:, name:, title: nil, description: nil, mime_type: nil, &block)
+      resource = Resource.new(uri: uri, name: name, title: title, description: description, mime_type: mime_type)
+      @resources << resource
+      @defined_resources[resource.uri] = DefinedResource.new(resource, &block)
+      resource
+    end
+
+    # Answers the `resources/read` of every URI no `define_resource` block
+    # serves. The block takes the request's params as an MCP::Args
+    # (`params.str("uri")`, as ruby-sdk's `params[:uri]`) and the server
+    # context, and returns an Array of MCP::Resource::TextContents. Raise
+    # ResourceNotFoundError from it for a URI it does not know.
+    def resources_read_handler(&block)
+      @read_handler = block
     end
 
     # One JSON-RPC message in, the answer's JSON text out; "" for none.
@@ -125,7 +200,9 @@ module MCP
 
       id = message["id"]
       id_shape = J.shape(id)
-      has_id = id_shape == "string" || id_shape == "integer"
+      # A String id that is not valid UTF-8 cannot be written back: refused,
+      # and answered without it, as ruby-sdk's valid_id?.
+      has_id = (id_shape == "string" && J.str(id).valid_encoding?) || id_shape == "integer"
       method_value = message["method"]
       method_name = J.str(method_value)
 
@@ -136,7 +213,7 @@ module MCP
         problem = "Request ID must not be null"
       elsif message.key?("id") && !has_id
         problem = "Request ID must be a string or an integer"
-      elsif J.shape(method_value) != "string" || method_name.start_with?("rpc.")
+      elsif J.shape(method_value) != "string" || !method_name.valid_encoding? || method_name.start_with?("rpc.")
         problem = "Method name must be a string and not start with \"rpc.\""
       end
       return mcp_failure(id, has_id, INVALID_REQUEST, "Invalid Request", problem) unless problem.empty?
@@ -155,32 +232,50 @@ module MCP
         return mcp_failure(id, true, METHOD_NOT_FOUND, "Method not found", method_name)
       end
 
-      @params_object = params_shape == "object"
+      result = J.empty_hash
       begin
-        mcp_success(id, mcp_dispatch(method_name, J.obj(params_value)))
+        result = mcp_dispatch(method_name, J.obj(params_value), params_shape == "object")
       rescue RequestError => e
-        mcp_failure(id, true, e.code, e.message, e.data)
+        return mcp_error_answer(id, e)
       rescue StandardError
         # As ruby-sdk: the exception's own message is not sent (CWE-209).
-        mcp_failure(id, true, INTERNAL_ERROR, "Internal error", "Internal error handling " + method_name + " request")
+        return mcp_failure(id, true, INTERNAL_ERROR, "Internal error", "Internal error handling " + method_name + " request")
       end
+      mcp_success(id, result)
     end
 
-    # The result of one request method. Tasks 4-5 add the prompts and
-    # resources arms. Raises RequestError for protocol errors.
-    def mcp_dispatch(method, params)
+    # The result of one request method. `params` is the request's params
+    # when they are an object, else empty; `params_object` says which, for
+    # the methods that refuse params that are not an object. Raises
+    # RequestError for protocol errors.
+    def mcp_dispatch(method, params, params_object)
       case method
-      when "initialize" then mcp_initialize(params)
+      when "initialize" then mcp_initialize(params, params_object)
       when "ping" then J.empty_hash
       when "logging/setLevel"
         mcp_require_capability(method, "logging")
-        mcp_set_level(params)
+        mcp_set_level(params, params_object)
       when "tools/list"
         mcp_require_capability(method, "tools")
         mcp_list_tools
       when "tools/call"
         mcp_require_capability(method, "tools")
-        mcp_call_tool(params)
+        mcp_call_tool(params, params_object)
+      when "prompts/list"
+        mcp_require_capability(method, "prompts")
+        mcp_list_prompts
+      when "prompts/get"
+        mcp_require_capability(method, "prompts")
+        mcp_get_prompt(params, params_object)
+      when "resources/list"
+        mcp_require_capability(method, "resources")
+        mcp_list_resources
+      when "resources/read"
+        mcp_require_capability(method, "resources")
+        mcp_read_resource(params, params_object)
+      when "resources/templates/list"
+        mcp_require_capability(method, "resources")
+        mcp_list_resource_templates
       else
         raise RequestError.new(METHOD_NOT_FOUND, "Method not found", method)
       end
@@ -198,8 +293,8 @@ module MCP
 
     # For methods that read named members of `params`: refuses a request
     # whose params are missing, null or an array.
-    def mcp_require_object_params
-      raise RequestError.new(INVALID_PARAMS, "Invalid params", "Invalid params") unless @params_object
+    def mcp_require_object_params(params_object)
+      raise RequestError.new(INVALID_PARAMS, "Invalid params", "Invalid params") unless params_object
     end
 
     def mcp_default_capabilities
@@ -217,8 +312,8 @@ module MCP
       h
     end
 
-    def mcp_initialize(params)
-      mcp_require_object_params
+    def mcp_initialize(params, params_object)
+      mcp_require_object_params(params_object)
       if J.shape(params["protocolVersion"]) != "string"
         raise RequestError.new(INVALID_PARAMS, "Invalid params", "Missing or invalid protocolVersion")
       end
@@ -253,8 +348,8 @@ module MCP
       h
     end
 
-    def mcp_set_level(params)
-      mcp_require_object_params
+    def mcp_set_level(params, params_object)
+      mcp_require_object_params(params_object)
       level = J.str(params["level"])
       unless J.shape(params["level"]) == "string" && LOG_LEVELS.include?(level)
         raise RequestError.new(INVALID_PARAMS, "Invalid params", "Invalid log level " + level)
@@ -272,8 +367,8 @@ module MCP
       out
     end
 
-    def mcp_call_tool(params)
-      mcp_require_object_params
+    def mcp_call_tool(params, params_object)
+      mcp_require_object_params(params_object)
       tool_name = J.str(params["name"])
       unless @tools.key?(tool_name)
         raise RequestError.new(INVALID_PARAMS, "Invalid params", "Tool not found: " + tool_name)
@@ -304,26 +399,166 @@ module MCP
       Tool::Response.new([{ "type" => "text", "text" => text }], error: true).mcp_result
     end
 
+    # Indexes a prompt by name; refuses one without a name, as ruby-sdk.
+    def mcp_add_prompt(prompt)
+      unless prompt.mcp_definition.key?("name")
+        raise ArgumentError, "A prompt must have a name to be registered. Pass `name:` or use `prompt_name` to assign one."
+      end
+
+      @prompts[prompt.mcp_name] = prompt
+    end
+
+    def mcp_list_prompts
+      list = J.empty_array
+      @prompts.each_value { |p| list << p.mcp_definition }
+      out = J.empty_hash
+      out["prompts"] = list
+      out
+    end
+
+    # As ruby-sdk's get_prompt: an unknown prompt and a missing argument are
+    # Invalid Params with the descriptive text as both message and data.
+    def mcp_get_prompt(params, params_object)
+      mcp_require_object_params(params_object)
+      prompt_name = J.str(params["name"])
+      unless J.shape(params["name"]) == "string" && @prompts.key?(prompt_name)
+        raise RequestError.new(INVALID_PARAMS, "Prompt not found " + prompt_name, "Prompt not found " + prompt_name)
+      end
+
+      arguments = params["arguments"]
+      shape = J.shape(arguments)
+      unless shape == "object" || shape == "null"
+        raise RequestError.new(INVALID_PARAMS, "Invalid params", "Invalid arguments: expected an object")
+      end
+
+      args = Args.new(J.obj(arguments))
+      prompt = @prompts[prompt_name]
+      missing = prompt.mcp_required.reject { |k| args.key?(k) }
+      unless missing.empty?
+        text = "Missing required arguments: " + missing.join(", ")
+        raise RequestError.new(INVALID_PARAMS, text, text)
+      end
+
+      mcp_run_prompt(prompt, prompt_name, args)
+    end
+
+    # A template that raises is answered as ruby-sdk answers any handler
+    # that raises: Internal error, "Internal error handling prompts/get
+    # request". NotImplementedError (a template never written) too.
+    def mcp_run_prompt(prompt, prompt_name, args)
+      prompt.template(args, @server_context).mcp_h
+    rescue RequestError => e
+      raise e
+    rescue StandardError, NotImplementedError => e
+      $stderr.puts "MCP prompt " + prompt_name + " raised " + e.class.name.to_s + ": " + e.message.to_s
+      raise RequestError.new(INTERNAL_ERROR, "Internal error", "Internal error handling prompts/get request")
+    end
+
+    def mcp_list_resources
+      list = J.empty_array
+      @resources.each { |r| list << r.mcp_h }
+      out = J.empty_hash
+      out["resources"] = list
+      out
+    end
+
+    # No resource templates are served.
+    def mcp_list_resource_templates
+      out = J.empty_hash
+      out["resourceTemplates"] = J.empty_array
+      out
+    end
+
+    # As ruby-sdk's validate_resource_read_params!: params must be an object
+    # with a String `uri`.
+    def mcp_read_resource(params, params_object)
+      uri_value = params["uri"]
+      unless params_object && J.shape(uri_value) == "string"
+        raise RequestError.new(INVALID_PARAMS, "Invalid params", "Missing or invalid uri")
+      end
+
+      uri = J.str(uri_value)
+      list = J.empty_array
+      mcp_resource_contents(uri, params).each { |c| list << c.mcp_h }
+      out = J.empty_hash
+      out["contents"] = list
+      out
+    end
+
+    # A `define_resource` block for the URI first, then the
+    # `resources_read_handler`. Without either, as ruby-sdk: not found when
+    # any resource was defined with a block, else no contents.
+    def mcp_resource_contents(uri, params)
+      defined = @defined_resources[uri]
+      return defined.mcp_read(uri, @server_context) unless defined.nil?
+
+      handler = @read_handler
+      return handler.call(Args.new(params), @server_context) unless handler.nil?
+      raise ResourceNotFoundError, uri unless @defined_resources.empty?
+
+      []
+    rescue RequestError => e
+      raise e
+    rescue StandardError, NotImplementedError => e
+      $stderr.puts "MCP resource " + uri + " raised " + e.class.name.to_s + ": " + e.message.to_s
+      raise RequestError.new(INTERNAL_ERROR, "Internal error", "Internal error handling resources/read request")
+    end
+
+    # A result that cannot be written (a String in it is not valid UTF-8,
+    # such as one the request carried and a handler repeated) is answered
+    # Internal error with the id and no data, as ruby-sdk's internal_error_for.
     def mcp_success(id, result)
       h = J.empty_hash
       h["jsonrpc"] = "2.0"
       h["id"] = id
       h["result"] = result
       JSON.generate(h)
+    rescue JSON::GeneratorError
+      mcp_failure(id, true, INTERNAL_ERROR, "Internal error", "")
+    end
+
+    # The answer to a RequestError; an object `data` takes the place of the
+    # text one.
+    def mcp_error_answer(id, error)
+      object = error.data_object
+      return mcp_failure(id, true, error.code, error.message, error.data) if object.empty?
+
+      data = J.empty_hash
+      object.each { |k, v| data[mcp_printable(k)] = mcp_printable(J.str(v)) }
+      error_h = mcp_error_object(error.code, error.message)
+      error_h["data"] = data
+      mcp_write(id, true, error_h)
     end
 
     # `has_id` false leaves the id out (it could not be read); `data` ""
     # leaves `data` out.
     def mcp_failure(id, has_id, code, message, data)
+      error = mcp_error_object(code, message)
+      error["data"] = mcp_printable(data) unless data.empty?
+      mcp_write(id, has_id, error)
+    end
+
+    def mcp_error_object(code, message)
       error = J.empty_hash
       error["code"] = code
-      error["message"] = message
-      error["data"] = data unless data.empty?
+      error["message"] = mcp_printable(message)
+      error
+    end
+
+    def mcp_write(id, has_id, error)
       h = J.empty_hash
       h["jsonrpc"] = "2.0"
       h["id"] = id if has_id
       h["error"] = error
       JSON.generate(h)
+    rescue JSON::GeneratorError
+      mcp_write(id, has_id, mcp_error_object(INTERNAL_ERROR, "Internal error"))
+    end
+
+    # Error texts often quote the request, whose Strings need not be valid
+    # UTF-8: invalid bytes become U+FFFD, as ruby-sdk's printable_text.
+    def mcp_printable(text)
+      text.valid_encoding? ? text : text.scrub
     end
   end
 end

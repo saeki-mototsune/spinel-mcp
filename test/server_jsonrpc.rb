@@ -72,6 +72,30 @@ symbols = MCP::Server.new(name: "symbols", capabilities: { logging: {} })
 puts symbols.handle_json(initialize_text(40, "2025-11-25"))
 puts symbols.handle_json('{"jsonrpc":"2.0","id":41,"method":"tools/list"}')
 
+# Strings that are not valid UTF-8, as ruby-sdk's JsonRpcHandler answers
+# them: an id is refused and left out, a method name is refused with the id,
+# an error text quoting one is scrubbed, and a result that cannot be written
+# is Internal error with the id and no data.
+class EchoTool < MCP::Tool
+  input_schema(properties: { message: { type: "string" } }, required: ["message"])
+
+  def self.call(args, ctx)
+    MCP::Tool::Response.new([{ type: "text", text: "echo " + args.str("message") }])
+  end
+end
+
+echo = MCP::Server.new(name: "echo", tools: [EchoTool])
+[
+  "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"\xFF\xFE\"}}",
+  "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"echo_tool\",\"arguments\":{\"message\":\"\xC3\"}}}",
+  "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"\xFF\"}",
+  "{\"jsonrpc\":\"2.0\",\"id\":\"\xFF\",\"method\":\"ping\"}",
+  "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"no\xFF\"}",
+  '{"jsonrpc":"2.0","id":5,"method":"ping"}'
+].each do |text|
+  puts echo.handle_json(text)
+end
+
 puts MCP::Server::PROTOCOL_VERSIONS.join(",")
 puts MCP::Server::LATEST_PROTOCOL_VERSION
 puts server.tools.size

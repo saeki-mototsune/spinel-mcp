@@ -1,5 +1,3 @@
-MCP tool boom raised RuntimeError: secret
-MCP tool fails raised ArgumentError: inner
 ctx
 {"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"echo_tool","description":"Echoes the message","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}},{"name":"boom","description":"Always fails","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}},{"name":"pair","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"a":{"type":"integer"},"b":{"type":"integer"}},"required":["a","b"],"type":"object"}},{"name":"ctx","description":"reads the context","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}]}}
 {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"echo 日本語"}],"isError":false}}
@@ -28,3 +26,6 @@ boom
 {"jsonrpc":"2.0","id":18,"result":{}}
 {"jsonrpc":"2.0","id":1,"result":{"tools":[]}}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: echo_tool"}}
+stderr:
+MCP tool boom raised RuntimeError: secret
+MCP tool fails raised ArgumentError: inner

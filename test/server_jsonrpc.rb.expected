@@ -45,6 +45,12 @@
 {"jsonrpc":"2.0","id":32,"error":{"code":-32601,"message":"Method not found","data":"Server does not support logging (required for logging/setLevel)"}}
 {"jsonrpc":"2.0","id":40,"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{}},"serverInfo":{"name":"symbols","version":"0.1.0"}}}
 {"jsonrpc":"2.0","id":41,"error":{"code":-32601,"message":"Method not found","data":"Server does not support tools (required for tools/list)"}}
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: ��"}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32603,"message":"Internal error"}}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request","data":"Request ID must be a string or an integer"}}
+{"jsonrpc":"2.0","id":4,"error":{"code":-32600,"message":"Invalid Request","data":"Method name must be a string and not start with \"rpc.\""}}
+{"jsonrpc":"2.0","id":5,"result":{}}
 2025-11-25,2025-06-18,2025-03-26,2024-11-05
 2025-11-25
 0

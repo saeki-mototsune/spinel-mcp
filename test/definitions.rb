@@ -26,9 +26,12 @@ class NilNotes < MCP::Tool
   annotations(read_only_hint: nil, title: "N")
 end
 puts JSON.generate(NilNotes.mcp_definition)
-show_error do
-  Class.new(MCP::Tool) { annotations(readOnlyHint: true) }
+# The class DSL refuses the same keys. Called on a named class rather than
+# raised from a Class.new block: Spinel 2026.11.23.7035 does not hand an
+# exception raised in a Class.new block to the rescue around it.
+class RefusedNotes < MCP::Tool
 end
+show_error { RefusedNotes.annotations(readOnlyHint: true) }
 
 puts "-- class-DSL schemas take what ruby-sdk takes"
 class ArrayOut < MCP::Tool
@@ -67,9 +70,9 @@ puts "-- invalid schemas are refused, as ruby-sdk"
   show_error { MCP::Tool.define(name: "s", input_schema: schema) }
 end
 show_error { MCP::Tool.define(name: "s", output_schema: { type: "bad" }) }
-show_error do
-  Class.new(MCP::Tool) { input_schema(properties: { a: { type: "strin" } }) }
+class RefusedSchema < MCP::Tool
 end
+show_error { RefusedSchema.input_schema(properties: { a: { type: "strin" } }) }
 
 puts "-- return in a define block, written in a method that has returned"
 def build_server

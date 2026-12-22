@@ -384,9 +384,9 @@ module MCP
         when "enum"
           return nil unless J.shape(kw) == "array"
 
-          Node.new(J.array(kw).any? { |x| same?(x, value, false) }, "value at " + at + " is not one of: " + ruby_inspect(kw), false)
+          Node.new(J.array(kw).any? { |x| same?(x, value) }, "value at " + at + " is not one of: " + ruby_inspect(kw), false)
         when "const"
-          Node.new(same?(kw, value, false), "value at " + at + " is not: " + text(kw), false)
+          Node.new(same?(kw, value), "value at " + at + " is not: " + text(kw), false)
         when "multipleOf"
           return nil unless number?(kw) && number?(value)
           return nil if float(kw) == 0.0 # json_schemer raises ZeroDivisionError
@@ -512,15 +512,12 @@ module MCP
         end
       end
 
-      # Equal as Ruby's == (strict false: 1 == 1.0) or eql? (strict true).
-      def self.same?(a, b, strict)
+      # Equal as Ruby's == (1 == 1.0), as json_schemer's enum and const.
+      def self.same?(a, b)
         sa = J.shape(a)
         sb = J.shape(b)
-        if number?(a) && number?(b)
-          return false if strict && sa != sb
+        return compare(a, b) == 0 if number?(a) && number?(b)
 
-          return compare(a, b) == 0
-        end
         return false unless sa == sb
 
         case sa
@@ -529,29 +526,61 @@ module MCP
           y = J.obj(b)
           return false unless x.size == y.size
 
-          x.all? { |k, v| y.key?(k) && same?(v, y[k], strict) }
+          x.all? { |k, v| y.key?(k) && same?(v, y[k]) }
         when "array"
           x = J.array(a)
           y = J.array(b)
           return false unless x.size == y.size
 
-          x.each_with_index.all? { |v, i| same?(v, y[i], strict) }
+          x.each_with_index.all? { |v, i| same?(v, y[i]) }
         when "string" then J.str(a) == J.str(b)
         when "null" then true
         else a == b # true / false
         end
       end
 
+      # Whether no two items are eql?, as json_schemer's `uniq`: linear, by
+      # each item's unique_key.
       def self.unique?(list)
-        list.each_with_index do |a, i|
-          j = i + 1
-          while j < list.size
-            return false if same?(a, list[j], true)
+        seen = { String.new => true }
+        seen.clear
+        list.each do |item|
+          key = unique_key(item)
+          return false if seen.key?(key)
 
-            j += 1
-          end
+          seen[key] = true
         end
         true
+      end
+
+      # A String two values share exactly when they are eql? (Ruby's `uniq`):
+      # 1 and 1.0 differ, 0.0 and -0.0 do not (Float#hash), an object's
+      # member order does not count, arrays and objects compare member by
+      # member the same way. Every key reads unambiguously from its start, so
+      # the keys of members can be run together.
+      def self.unique_key(v)
+        case J.shape(v)
+        when "null" then "n"
+        when "integer" then "i" + J.str(v) + ";"
+        when "string" then string_key(J.str(v))
+        when "array"
+          out = String.new("a")
+          J.array(v).each { |x| out << unique_key(x) }
+          out << "]"
+          out
+        when "object"
+          "o" + J.obj(v).map { |k, x| string_key(k) + unique_key(x) }.sort.join + "}"
+        else
+          return "t" if v == true
+          return "f" if v == false
+
+          f = float(v)
+          f == 0.0 ? "d0.0;" : "d" + f.to_s + ";"
+        end
+      end
+
+      def self.string_key(s)
+        "s" + s.bytesize.to_s + ":" + s
       end
 
       # BigDecimal(value.to_s).modulo(by).zero?, as json_schemer: exact on

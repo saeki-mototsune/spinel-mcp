@@ -144,7 +144,8 @@ puts JSON.generate(prompt.meta)
 puts MCP::Prompt.define(name: "q").arguments.size
 
 puts "-- registration refuses nameless prompts and resources without uri or name"
-show_error { MCP::Server.new(name: "n", prompts: [Class.new(MCP::Prompt)]) }
+anonymous = Class.new(MCP::Prompt)
+show_error { MCP::Server.new(name: "n", prompts: [anonymous]) }
 named = Class.new(MCP::Prompt)
 named.prompt_name("given")
 puts MCP::Server.new(name: "n", prompts: [named]).prompts.keys.join(",")

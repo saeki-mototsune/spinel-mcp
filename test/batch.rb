@@ -53,6 +53,12 @@ puts "-- a client's response is an invalid request, alone or in a batch"
 puts "-- a result that cannot be written fails alone"
 show(server, '[{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"bad_bytes"}},' + PING + "]")
 
+puts "-- invalid arguments, a notification, a non-object, a client's response and a ping in one batch"
+server.define_tool(name: "t", input_schema: { properties: { n: { type: "integer", multipleOf: 1 } }, required: ["n"] }) do |args, ctx|
+  MCP::Tool::Response.new([{ type: "text", text: "ran" }])
+end
+show(server, '[{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"t","arguments":{"n":1.5}}},' + NOTE + ',5,{"jsonrpc":"2.0","id":8,"result":{}},{"jsonrpc":"2.0","id":9,"method":"ping"}]')
+
 puts "-- a session is initialized once, within a batch too"
 session = MCP::ServerSession.new(server: server)
 puts session.handle_json("[" + init_text(1) + "," + init_text(2) + "]")

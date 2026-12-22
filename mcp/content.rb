@@ -1,4 +1,4 @@
-require "mcp/j"
+require_relative "j"
 
 module MCP
   module Content

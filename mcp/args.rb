@@ -1,4 +1,4 @@
-require "mcp/j"
+require_relative "j"
 
 module MCP
   # The arguments of a tool or prompt call: a parsed JSON object read through

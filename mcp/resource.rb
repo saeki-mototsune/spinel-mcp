@@ -1,4 +1,4 @@
-require "mcp/j"
+require_relative "j"
 
 module MCP
   # A resource a server lists: the instance half of ruby-sdk's MCP::Resource.

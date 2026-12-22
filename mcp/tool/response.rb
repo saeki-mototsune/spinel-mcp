@@ -1,6 +1,6 @@
-require "mcp/j"
-require "mcp/content"
-require "mcp/string_keys"
+require_relative "../j"
+require_relative "../content"
+require_relative "../string_keys"
 
 module MCP
   class Tool

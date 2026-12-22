@@ -1,10 +1,10 @@
 require "json"
-require "mcp/j"
-require "mcp/args"
-require "mcp/string_keys"
-require "mcp/tool"
-require "mcp/prompt"
-require "mcp/resource"
+require_relative "j"
+require_relative "args"
+require_relative "string_keys"
+require_relative "tool"
+require_relative "prompt"
+require_relative "resource"
 
 module MCP
   # Raised by Server.new / define_tool when two tools share a name; the

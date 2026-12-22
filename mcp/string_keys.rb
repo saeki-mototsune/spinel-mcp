@@ -1,4 +1,4 @@
-require "mcp/j"
+require_relative "j"
 
 module MCP
   # Turns a Hash written in Ruby (Symbol keys, Symbol values) into the form

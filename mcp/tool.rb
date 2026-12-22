@@ -1,10 +1,10 @@
-require "mcp/j"
-require "mcp/args"
-require "mcp/string_utils"
-require "mcp/string_keys"
-require "mcp/tool/annotations"
-require "mcp/tool/response"
-require "mcp/tool/defined"
+require_relative "j"
+require_relative "args"
+require_relative "string_utils"
+require_relative "string_keys"
+require_relative "tool/annotations"
+require_relative "tool/response"
+require_relative "tool/defined"
 
 module MCP
   # A tool is a subclass: the class body describes it with the DSL below and

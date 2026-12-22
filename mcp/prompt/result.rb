@@ -13,10 +13,16 @@ module MCP
         @meta = StringKeys.value(meta)
       end
 
-      # The `prompts/get` result, keys in ruby-sdk's order.
+      # The `prompts/get` result, keys in ruby-sdk's order. A message is a
+      # Prompt::Message or a Hash (Symbol or String keys), as ruby-sdk.
       def mcp_h
         list = J.empty_array
-        @messages.each { |m| list << m.mcp_h }
+        @messages.each do |m|
+          case m
+          when Message then list << m.mcp_h
+          else list << StringKeys.value(m)
+          end
+        end
         h = J.empty_hash
         h["description"] = @description unless @description.nil?
         h["messages"] = list

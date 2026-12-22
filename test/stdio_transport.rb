@@ -10,7 +10,7 @@ class FakeServer
     @transport = nil
   end
 
-  def handle_json(line)
+  def handle_json(line, session = nil)
     return "" if line.include?("notifications/")
 
     transport = @transport
@@ -43,7 +43,7 @@ def serve(text)
   p output.flushes
 end
 
-puts "-- blank lines, notification, no final newline"
+puts "-- blank lines (answered too), notification, no final newline"
 serve("first\n\n   \nnotifications/initialized\n  padded  \r\n日本語\nlast")
 
 puts "-- close stops after the current line"

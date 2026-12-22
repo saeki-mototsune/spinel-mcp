@@ -1,10 +1,12 @@
--- blank lines, notification, no final newline
+-- blank lines (answered too), notification, no final newline
 nil
 answer:first
+answer:
+answer:
 answer:padded
 answer:日本語
 answer:last
-4
+6
 -- close stops after the current line
 nil
 answer:one

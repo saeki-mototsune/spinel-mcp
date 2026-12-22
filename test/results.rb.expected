@@ -1,0 +1,31 @@
+-- Tool::Response
+{"content":[],"isError":false}
+false
+false
+true
+{"content":[],"isError":false}
+false
+{"content":[],"isError":true}
+true
+-- tools/call
+{"jsonrpc":"2.0","id":1,"result":{"content":[],"isError":false}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"[1,2]"}],"isError":false,"structuredContent":[1,2]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"\"plain\""}],"isError":false,"structuredContent":"plain"}}
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"3"}],"isError":false,"structuredContent":3}}
+{"jsonrpc":"2.0","id":5,"result":{"content":[],"isError":false,"structuredContent":[1]}}
+{"jsonrpc":"2.0","id":6,"result":{"content":[{"type":"text","text":"own"}],"isError":false,"structuredContent":[1]}}
+{"jsonrpc":"2.0","id":7,"result":{"content":[],"isError":false,"structuredContent":{"n":1}}}
+{"jsonrpc":"2.0","id":8,"result":{"content":[],"isError":false}}
+{"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Resource not found: db://x","data":{"uri":"db://x"}}}
+{"jsonrpc":"2.0","id":10,"error":{"code":-32602,"message":"Bad thing","data":"detail"}}
+-- Prompt::Result with Hash messages
+{"description":"d","messages":[{"role":"user","content":{"type":"text","text":"hi"}},{"role":"assistant","content":{"type":"text","text":"yo"}}]}
+{"jsonrpc":"2.0","id":20,"result":{"messages":[{"role":"user","content":{"type":"text","text":"from a Hash"}}]}}
+-- ResourceNotFoundError takes the request too; read handlers may return Hashes
+Resource not found: db://a
+{"jsonrpc":"2.0","id":30,"result":{"contents":[{"uri":"db://one","mimeType":"text/plain","text":"row"},{"uri":"db://one","text":"second"}]}}
+{"jsonrpc":"2.0","id":31,"error":{"code":-32602,"message":"Resource not found: db://two","data":{"uri":"db://two"}}}
+{"jsonrpc":"2.0","id":32,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling resources/read request"}}
+{"jsonrpc":"2.0","id":40,"result":{"contents":[{"uri":"db://c","mimeType":"text/plain","text":"t"}]}}
+stderr:
+MCP resource db://bad raised ArgumentError: inner

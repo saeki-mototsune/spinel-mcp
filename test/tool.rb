@@ -104,3 +104,22 @@ puts JSON.generate(found.call(mcp_args("{}"), nil).mcp_result) unless found.nil?
 puts JSON.generate(MCP::Tool::Annotations.new.mcp_h)
 puts JSON.generate(MCP::Tool::Annotations.new(title: "A", destructive_hint: false, idempotent_hint: true, open_world_hint: false, read_only_hint: true).to_h)
 puts JSON.generate(MCP::Tool::Response.new([{ type: "text", text: "own order" }, MCP::Content::Text.new("t")]).mcp_result)
+
+# String-keyed schemas and annotations, as JSON-minded callers write them;
+# extra top-level schema keys are kept in the order given.
+string_keyed = MCP::Tool.define(
+  name: "string_keyed",
+  input_schema: { "properties" => { "q" => { "type" => "string" } }, "required" => ["q"], "additionalProperties" => false },
+  output_schema: { "properties" => { "r" => { "type" => "string" } }, "required" => ["r"] },
+  annotations: { "read_only_hint" => true, "title" => "S" }
+) { |args, ctx| MCP::Tool::Response.new([]) }
+puts JSON.generate(string_keyed.mcp_definition)
+puts string_keyed.mcp_required.join(",")
+
+symbol_extra = MCP::Tool.define(
+  name: "symbol_extra",
+  input_schema: { type: "object", properties: { n: { type: "integer" } }, additionalProperties: false, required: [:n] },
+  output_schema: { type: "array", items: { type: "string" } }
+) { |args, ctx| MCP::Tool::Response.new([]) }
+puts JSON.generate(symbol_extra.mcp_definition)
+puts symbol_extra.mcp_required.join(",")

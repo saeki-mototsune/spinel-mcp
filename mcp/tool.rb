@@ -16,6 +16,9 @@ module MCP
   class Tool
     MAX_LENGTH_OF_NAME = 128
     SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
+    # Root keywords that already give an output schema its shape, so no
+    # `"type": "object"` is added (ruby-sdk's OutputSchema).
+    OUTPUT_ROOT_KEYWORDS = ["type", "$ref", "$dynamicRef", "oneOf", "anyOf", "allOf", "not", "if", "const", "enum"]
 
     class << self
       def tool_name(value = nil)
@@ -88,15 +91,9 @@ module MCP
       def define(name: nil, title: nil, description: nil, input_schema: nil, output_schema: nil, annotations: nil, meta: nil, &block)
         given = name.to_s
         validate_name!(given) unless name.nil?
-        input = input_schema.nil? ? mcp_schema(nil, nil) : mcp_schema(input_schema[:properties], input_schema[:required])
-        output = output_schema.nil? ? nil : mcp_schema(output_schema[:properties], output_schema[:required])
-        notes = nil
-        unless annotations.nil?
-          notes = Annotations.mcp_build(
-            annotations[:title], annotations[:read_only_hint], annotations[:destructive_hint],
-            annotations[:idempotent_hint], annotations[:open_world_hint]
-          ).mcp_h
-        end
+        input = input_schema.nil? ? mcp_schema(nil, nil) : mcp_given_schema(input_schema, false)
+        output = output_schema.nil? ? nil : mcp_given_schema(output_schema, true)
+        notes = annotations.nil? ? nil : mcp_given_annotations(annotations)
         extra = meta.nil? ? nil : StringKeys.value(meta)
         Defined.new(mcp_entry(given, title, description, input, output, notes, extra), &block)
       end
@@ -128,6 +125,34 @@ module MCP
       end
 
       private
+
+      # A schema Hash given to `define`, Symbol or String keys, in the wire
+      # form as ruby-sdk's Schema#to_h: the dialect first unless given, then
+      # the given keys in their order, then the root type when absent.
+      def mcp_given_schema(schema, output)
+        given = J.obj(StringKeys.value(schema))
+        h = J.empty_hash
+        h["$schema"] = SCHEMA_DIALECT unless given.key?("$schema")
+        given.each { |k, v| h[k] = v }
+        shaped = output ? OUTPUT_ROOT_KEYWORDS.any? { |k| given.key?(k) } : given.key?("type")
+        h["type"] = "object" unless shaped
+        h
+      end
+
+      # An annotations Hash given to `define`, Symbol or String keys.
+      def mcp_given_annotations(annotations)
+        given = J.obj(StringKeys.value(annotations))
+        title = given.key?("title") ? J.str(given["title"]) : nil
+        Annotations.mcp_build(title, mcp_hint(given, "read_only_hint"), mcp_hint(given, "destructive_hint"),
+                              mcp_hint(given, "idempotent_hint"), mcp_hint(given, "open_world_hint")).mcp_h
+      end
+
+      # A hint given as true or false; nil when absent, for its default.
+      def mcp_hint(given, key)
+        return nil unless given.key?(key)
+
+        J.bool(given[key])
+      end
 
       def mcp_input_schema
         stored = @input_schema

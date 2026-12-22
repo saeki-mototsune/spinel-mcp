@@ -44,3 +44,7 @@ second
 {"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":false}
 {"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true,"title":"A"}
 {"content":[{"type":"text","text":"own order"},{"text":"t","type":"text"}],"isError":false}
+{"name":"string_keyed","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"required":["q"],"additionalProperties":false,"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"r":{"type":"string"}},"required":["r"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true,"title":"S"}}
+q
+{"name":"symbol_extra","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"n":{"type":"integer"}},"additionalProperties":false,"required":["n"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"array","items":{"type":"string"}}}
+n

@@ -15,6 +15,11 @@ Adds the client: a subset port of ruby-sdk 1.14.0's `MCP::Client` on the
   `require "openssl"`.
 - `examples/client`.
 
+Known issue: matz/spinel main f7d08816 (unreleased) fails to compile a program
+that builds an `MCP::Client` over Stdio and another over HTTP (an internal
+compiler error); release 2026.11.29 compiles it, and either transport alone
+compiles on both.
+
 ## 0.1.1 - 2026-12-22
 
 Closes most of the remaining differences from ruby-sdk 1.14.0 (those left are

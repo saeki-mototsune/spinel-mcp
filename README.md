@@ -652,6 +652,12 @@ cancellation, progress tokens, request `_meta` (`meta:`), `discover` and
   it to the type you expect before using it, for example
   `MCP::J.int(MCP::J.obj(server_context)["org_id"])` (an org id of at most 18
   digits; use `MCP::J.str` for a larger one).
+- Known compiler issue on matz/spinel main f7d08816 when one program uses
+  both client transports: building an `MCP::Client` over `MCP::Client::Stdio`
+  and another over `MCP::Client::HTTP` in the same program stops the build
+  with `internal error: a presence test reads the version cell ...`. Release
+  2026.11.29 builds and runs it (`test/client_both.rb`), as does a program
+  that uses one of them.
 
 ## Development
 

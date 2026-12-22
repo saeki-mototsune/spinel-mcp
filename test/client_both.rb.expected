@@ -1,0 +1,9 @@
+stdio: {"name":"both-stdio","version":"1.0"} connected=true
+  tools=echo
+  echo hé stdio
+  ping ok
+http: {"name":"both-http","version":"1.0"} connected=true
+  tools=echo
+  echo hé http
+  ping ok
+done

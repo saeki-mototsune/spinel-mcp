@@ -447,8 +447,12 @@ All of these are under `MCP::Client`.
   tool that fails is not one: it is a result with `"isError": true`.
 - `RequestHandlerError`: no usable answer (the server could not be spawned,
   exited or timed out; an HTTP error status or network failure; a failed
-  handshake). It has `error_type`, `request` (`"method"`, `"params"`) and
-  `original_error`.
+  handshake). It has `error_type`, `original_error` and `request`, a Hash that
+  is `{}` when spawning or writing to the server failed, the server process had
+  exited, or the HTTP `close` failed; has only `"method"` for a refused
+  handshake (an error answer, a missing result, an unsupported version) and a
+  failed HTTP `send_notification`; and otherwise has `"method"` and
+  `"params"`.
 - `SessionExpiredError`, a `RequestHandlerError`: HTTP 404 for a request with a
   session id. `connect` again to start a new session.
 - `ValidationError`: the answer's `result` is not an object where one is
@@ -580,6 +584,10 @@ cancellation, subscriptions, pagination, instrumentation, and `MCP.configure`.
 
 ## Client differences from ruby-sdk
 
+- The default `clientInfo.version` in `initialize` is this library's
+  `MCP::VERSION` (0.2.0), where ruby-sdk sends its own (1.14.0).
+- An object or array `protocolVersion` from the server is written as JSON in
+  the error message, not as Ruby's `inspect`.
 - Only the `initialize` lifecycle. `connect` has no `mode:` and does not probe
   `server/discover` first (ruby-sdk's default is `:auto`, which does).
   `protocol_version: "2026-07-28"` raises `ArgumentError`.
@@ -593,7 +601,11 @@ cancellation, subscriptions, pagination, instrumentation, and `MCP.configure`.
   compressed (ruby-sdk accepts gzip and deflate).
 - No proxy support under Spinel (its net/http has none).
 - Stdio starts the server with `Process.spawn` and `IO.pipe`, not `Open3`
-  (the Spinel release has no `IO.popen`). Its stderr is discarded.
+  (the Spinel release has no `IO.popen`). Any error while starting it is a
+  `RequestHandlerError` (ruby-sdk wraps only `ENOENT`, `EACCES` and
+  `ENOEXEC`).
+- Stdio `close`, after it has had to send `KILL`, also waits (up to 2 s) to
+  reap the server.
 - Stdio sends one request at a time: a request from another thread waits for
   the one in flight, and its `read_timeout` starts at its turn. ruby-sdk keeps
   several in flight.

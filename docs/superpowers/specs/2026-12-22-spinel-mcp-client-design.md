@@ -91,6 +91,29 @@ progress, the standing GET notification stream, proxies and HTTP/2.
 2. stdio only — smaller, but no remote servers.
 3. Full upstream client incl. OAuth/tasks/MRTR — far larger; not needed now.
 
+## As built (0.2.0)
+
+Where this section and the text above differ, this section is what was built.
+
+- Lifecycle: `initialize` only. `connect` has no `mode:` and sends no
+  `server/discover` probe. The handshake is performed by the transport, as
+  upstream.
+- Stdio: `Process.spawn` with two `IO.pipe`s, not `IO.popen` (the Spinel
+  release has none). The child's stderr is discarded (`File::NULL`), not
+  passed to the parent; upstream drains it on a thread and drops it, to the
+  same effect. `env:` / `inherit_env:` work as upstream. Requests are sent one
+  at a time.
+- Server requests are handled per transport, as upstream: stdio answers `ping`
+  and leaves the rest unanswered; HTTP answers `ping` and refuses the rest
+  with `-32601`.
+- HTTP is opt-in: `require "mcp/client/http"` after `require "mcp"`. https
+  under Spinel also needs `require "openssl"` in the program.
+- HTTP sends `Accept-Encoding: identity` on every request.
+- Besides the documented error classes, caller mistakes raise `ArgumentError`,
+  and stdio raises `RuntimeError` before `connect` and
+  `JSON::GeneratorError` for unwritable arguments, as upstream.
+- The other differences are listed in the README.
+
 ## Done when
 
 README gains a Client section (+ differences), CHANGELOG 0.2.0, version

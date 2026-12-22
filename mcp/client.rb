@@ -176,19 +176,7 @@ module MCP
 
     # Every prompt (an Array of the parsed prompt objects).
     def prompts
-      all = J.empty_array
-      seen = J.empty_array
-      cursor = J.null
-      pages = 0
-      loop do
-        page = list_prompts(cursor: cursor)
-        page.prompts.each { |x| all << x }
-        pages += 1
-        break unless mcp_follow?(page.next_cursor, seen, pages)
-
-        cursor = page.next_cursor
-      end
-      all
+      mcp_all_pages("prompts/list", "prompts")
     end
 
     # One page of `resources/list`: a ListResourcesResult.
@@ -200,19 +188,7 @@ module MCP
 
     # Every resource (an Array of the parsed resource objects).
     def resources
-      all = J.empty_array
-      seen = J.empty_array
-      cursor = J.null
-      pages = 0
-      loop do
-        page = list_resources(cursor: cursor)
-        page.resources.each { |x| all << x }
-        pages += 1
-        break unless mcp_follow?(page.next_cursor, seen, pages)
-
-        cursor = page.next_cursor
-      end
-      all
+      mcp_all_pages("resources/list", "resources")
     end
 
     # One page of `resources/templates/list`: a ListResourceTemplatesResult.
@@ -225,19 +201,7 @@ module MCP
 
     # Every resource template (an Array of the parsed template objects).
     def resource_templates
-      all = J.empty_array
-      seen = J.empty_array
-      cursor = J.null
-      pages = 0
-      loop do
-        page = list_resource_templates(cursor: cursor)
-        page.resource_templates.each { |x| all << x }
-        pages += 1
-        break unless mcp_follow?(page.next_cursor, seen, pages)
-
-        cursor = page.next_cursor
-      end
-      all
+      mcp_all_pages("resources/templates/list", "resourceTemplates")
     end
 
     # `tools/call` by `name:` or by a `tool:` from `tools`; `arguments` (a
@@ -332,6 +296,25 @@ module MCP
     # followed (a server that repeats or cycles), and raises
     # PaginationLimitError once `pages` reached `max_pages` with another
     # cursor on offer.
+    # Every item under `key` of `method`'s pages, following `nextCursor` (see
+    # `mcp_follow?`), as the `list_` methods read them.
+    def mcp_all_pages(method, key)
+      all = J.empty_array
+      seen = J.empty_array
+      cursor = J.null
+      pages = 0
+      loop do
+        result = result_hash(request(method, cursor_params(cursor)))
+        J.array(result[key]).each { |x| all << x }
+        pages += 1
+        next_cursor = result["nextCursor"]
+        break unless mcp_follow?(next_cursor, seen, pages)
+
+        cursor = next_cursor
+      end
+      all
+    end
+
     def mcp_follow?(next_cursor, seen, pages)
       return false if next_cursor.nil? || seen.include?(next_cursor)
 

@@ -1,0 +1,24 @@
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"ran {\"a\":1,\"b\":\"x\"}"}],"isError":false}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Invalid arguments: value at `/a` is not an integer"}],"isError":true}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Invalid arguments: number at `/a` is less than: 1"}],"isError":true}}
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"Invalid arguments: value at `/b` is not one of: [\"x\", \"y\"]"}],"isError":true}}
+{"jsonrpc":"2.0","id":5,"result":{"content":[{"type":"text","text":"Invalid arguments: value at `/a` is not an integer, value at `/b` is not a string, value at `/b` is not one of: [\"x\", \"y\"]"}],"isError":true}}
+{"jsonrpc":"2.0","id":6,"result":{"content":[{"type":"text","text":"Missing required arguments: a"}],"isError":true}}
+{"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"ran {\"a\":2,\"extra\":[1]}"}],"isError":false}}
+{"jsonrpc":"2.0","id":8,"result":{"content":[{"type":"text","text":"ran {\"a\":1.0}"}],"isError":false}}
+{"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"ran {\"anything\":true}"}],"isError":false}}
+{"jsonrpc":"2.0","id":10,"result":{"content":[{"type":"text","text":"ran {}"}],"isError":false}}
+{"jsonrpc":"2.0","id":11,"result":{"content":[{"type":"text","text":"ran {\"n\":3}"}],"isError":false}}
+{"jsonrpc":"2.0","id":12,"result":{"content":[{"type":"text","text":"Invalid arguments: number at `/n` is less than or equal to: 0"}],"isError":true}}
+{"jsonrpc":"2.0","id":13,"result":{"content":[{"type":"text","text":"Invalid arguments: value at `/n` is not a number"}],"isError":true}}
+{"jsonrpc":"2.0","id":14,"result":{"content":[{"type":"text","text":"Invalid arguments: object size at root is less than: 1"}],"isError":true}}
+{"jsonrpc":"2.0","id":15,"result":{"content":[{"type":"text","text":"ran {\"k\":1}"}],"isError":false}}
+-- validate_tool_call_arguments: false
+{"jsonrpc":"2.0","id":16,"result":{"content":[{"type":"text","text":"ran {\"a\":\"1\",\"b\":\"z\"}"}],"isError":false}}
+{"jsonrpc":"2.0","id":17,"result":{"content":[{"type":"text","text":"Missing required arguments: a"}],"isError":true}}
+{"jsonrpc":"2.0","id":18,"result":{"content":[{"type":"text","text":"ran {}"}],"isError":false}}
+-- default
+{"jsonrpc":"2.0","id":19,"result":{"content":[{"type":"text","text":"Invalid arguments: number at `/a` is less than: 1"}],"isError":true}}
+-- not a boolean
+ArgumentError: validate_tool_call_arguments must be a boolean
+ArgumentError: validate_tool_call_arguments must be a boolean

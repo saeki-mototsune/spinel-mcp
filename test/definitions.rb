@@ -71,6 +71,101 @@ show_error do
   Class.new(MCP::Tool) { input_schema(properties: { a: { type: "strin" } }) }
 end
 
+puts "-- every supported keyword is checked"
+[
+  { properties: { a: { minLength: -1 } } },
+  { properties: { a: { enum: "x" } } },
+  # ruby-sdk raises TypeError here, while compiling the pattern
+  { properties: { a: { pattern: 5 } } },
+  { anyOf: {} },
+  { "$defs": { a: { type: "strin", minItems: 1.5 } } },
+  { anyOf: [], allOf: [5], oneOf: {}, not: 3, prefixItems: [] },
+  { additionalProperties: 1, patternProperties: [] },
+  { properties: { a: { enum: "x" } }, patternProperties: { "^a" => { type: 1 } } },
+  { multipleOf: 0, maximum: "1", exclusiveMaximum: true, minimum: [], exclusiveMinimum: {}, maxLength: "1",
+    maxItems: -1, uniqueItems: "yes", maxProperties: 1.5, minProperties: nil, const: { a: 1 }, enum: [] },
+  { required: ["a"], "$defs": { x: { minLength: -1 } }, definitions: { y: { type: 1 } },
+    properties: { a: { enum: 1 } }, type: "bad", "$ref": 1 },
+  { properties: { a: { properties: { b: { anyOf: [{ minItems: -2 }] } } } } }
+].each do |schema|
+  show_error { MCP::Tool.define(name: "s", input_schema: schema) }
+end
+show_error { MCP::Tool.define(name: "s", output_schema: { items: { maxLength: -1 } }) }
+show_error do
+  Class.new(MCP::Tool) { output_schema(anyOf: [{ required: "a" }]) }
+end
+show_error do
+  MCP::Tool.define(name: "s", input_schema: {
+    type: "object",
+    "$defs": { name: { type: "string", minLength: 1, maxLength: 9, pattern: "^a" } },
+    definitions: { flag: true },
+    properties: {
+      name: { "$ref": "#/$defs/name" },
+      kind: { enum: ["a", "b"] },
+      one: { const: 1 },
+      list: { type: "array", prefixItems: [{ type: "string" }], items: { type: "integer" },
+              minItems: 1, maxItems: 3, uniqueItems: true },
+      num: { type: "number", minimum: 0, maximum: 10, exclusiveMinimum: -1, exclusiveMaximum: 11, multipleOf: 0.5 },
+      any: { anyOf: [{ type: "string" }, false] },
+      each: { oneOf: [{ type: "null" }], allOf: [true], not: { type: "string" } }
+    },
+    patternProperties: { "^x" => { type: "string" } },
+    additionalProperties: false,
+    required: ["name"],
+    minProperties: 1,
+    maxProperties: 7
+  })
+end
+
+puts "-- what ruby-sdk refuses before the metaschema, and by format"
+[
+  { pattern: "(" },
+  { properties: { b: { pattern: "[" } }, "$defs": { a: { pattern: "*" } } },
+  { not: { pattern: "(" }, anyOf: [{ pattern: "+" }] },
+  { patternProperties: { "(" => {}, "[" => {} } },
+  { patternProperties: { "(" => { type: 1 } }, additionalProperties: 5, required: 1 },
+  { "$ref": "http://example.com/s" },
+  { "$dynamicRef": "other.json#/a" },
+  { const: { "$ref": "" } },
+  { a: { "$ref": "first" }, b: { "$ref": "second" }, pattern: "(" },
+  { properties: { a: { "$ref": "#a b" } }, type: 1 }
+].each do |schema|
+  show_error { MCP::Tool.define(name: "s", input_schema: schema) }
+end
+show_error { MCP::Tool.define(name: "s", output_schema: { items: { "$ref": "x" } }) }
+puts "-- a broken pattern is quoted as written, or as rewritten when ruby-sdk's parser reads it"
+["^a(", "a)$", "(a$", "a.(", "\\d{2,1}$", "^*", "a/.{2,1}", "\\s{2,1}$", "\\b/{2,1}", "^\\S(", "\\c$(", "é/\u2028\u0001{2,1}", "a\uFEFF\\//("].each do |pattern|
+  begin
+    MCP::Tool.define(name: "s", input_schema: { properties: { a: { pattern: pattern } } })
+    puts "accepted"
+  rescue ArgumentError => e
+    puts e.message.inspect
+  end
+end
+show_error { MCP::Tool.define(name: "s", input_schema: { properties: { a: { pattern: "\\c$" } } }) }
+puts "-- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schema places"
+show_error do
+  MCP::Tool.define(name: "s", input_schema: {
+    "$ref": "#/$defs/missing",
+    properties: { a: { "$ref": "#nope" }, b: { pattern: "(?<=\\b)a" }, c: { pattern: "\\p{L}" } },
+    patternProperties: { "*" => {}, "(?<=a+)b" => {} },
+    const: { pattern: "(" }, default: { pattern: "(" }, examples: [{ pattern: "(" }]
+  })
+end
+puts "-- depth 64 and 10000 objects at most"
+[63, 64].each do |n|
+  deep = JSON.parse('{"not":' * n + "{}" + "}" * n)
+  show_error { MCP::Tool.define(name: "s", input_schema: deep) }
+end
+[62, 63].each do |n|
+  deep = JSON.parse('{"const":' + "[" * n + "1" + "]" * n + "}")
+  show_error { MCP::Tool.define(name: "s", input_schema: deep) }
+end
+[9999, 10000].each do |n|
+  wide = JSON.parse('{"allOf":[' + (["{}"] * n).join(",") + "]}")
+  show_error { MCP::Tool.define(name: "s", input_schema: wide) }
+end
+
 puts "-- return in a define block, written in a method that has returned"
 def build_server
   server = MCP::Server.new(name: "early")
@@ -180,3 +275,17 @@ end
 symbols = MCP::Server.new(name: "sym", tools: [SymbolTool])
 puts symbols.handle_json('{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"symbol_tool","arguments":{"who":"ann"}}}')
 puts symbols.handle_json('{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"symbol_tool","arguments":{}}}')
+
+puts "-- annotation hints are sent as given, as ruby-sdk"
+[
+  { read_only_hint: "yes", destructive_hint: 1, idempotent_hint: [1, { a: nil }], open_world_hint: { x: :y }, title: 5 },
+  { read_only_hint: nil, destructive_hint: false, title: false },
+  { title: ["a"], read_only_hint: 1.5 }
+].each do |notes|
+  puts JSON.generate(MCP::Tool.define(name: "given", annotations: notes).mcp_definition["annotations"])
+end
+class GivenNotes < MCP::Tool
+  annotations(read_only_hint: "yes", destructive_hint: 1, title: 5)
+end
+puts JSON.generate(GivenNotes.mcp_definition["annotations"])
+

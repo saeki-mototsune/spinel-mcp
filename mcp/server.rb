@@ -82,21 +82,19 @@ module MCP
         @block = block
       end
 
-      # The contents of one read: one text with the block's String.
+      # What the block answers for one read.
       def mcp_read(uri, server_context)
         block = @block
         raise NotImplementedError, "Subclasses must implement contents" if block.nil?
 
-        text = ""
         begin
-          text = block.call(uri, server_context).to_s
+          block.call(uri, server_context)
         rescue LocalJumpError => e
           # `return` in the block, as for Tool::Defined#call.
           raise e unless e.reason == :return
 
-          text = e.exit_value.to_s
+          e.exit_value
         end
-        [Resource::TextContents.new(uri: uri, text: text, mime_type: @resource.mime_type)]
       end
     end
 
@@ -105,7 +103,13 @@ module MCP
 
     def initialize(name:, version: DEFAULT_VERSION, title: nil, description: nil, website_url: nil,
                    instructions: nil, tools: [], prompts: [], resources: [], server_context: nil,
-                   capabilities: nil)
+                   capabilities: nil, validate_tool_call_arguments: true)
+      # As ruby-sdk's Configuration, which takes only true or false.
+      unless validate_tool_call_arguments == true || validate_tool_call_arguments == false
+        raise ArgumentError, "validate_tool_call_arguments must be a boolean"
+      end
+
+      @validate_tool_call_arguments = validate_tool_call_arguments == true
       @name = name
       @version = version
       @title = title
@@ -161,9 +165,11 @@ module MCP
       prompt
     end
 
-    # Registers a resource whose `resources/read` answers one text: the
-    # block's String (it takes the URI and the server context), with the
-    # resource's mimeType. Returns the resource.
+    # Registers a resource whose `resources/read` answers what the block (it
+    # takes the URI and the server context) returns: an
+    # MCP::Resource::TextContents, a Hash in wire form, or an Array of them;
+    # anything else is one text, its `to_s`, with the resource's mimeType.
+    # Returns the resource.
     def define_resource(uri:, name:, title: nil, description: nil, mime_type: nil, &block)
       resource = Resource.new(uri: uri, name: name, title: title, description: description, mime_type: mime_type)
       mcp_require_uri_and_name(resource)
@@ -183,8 +189,9 @@ module MCP
       @read_handler = block
     end
 
-    # One JSON-RPC message in, the answer's JSON text out; "" for none. It
-    # keeps no state of the request on the server, so threads may share one.
+    # One JSON-RPC message or batch in, the answer's JSON text out; "" for
+    # none. It keeps no state of the request on the server, so threads may
+    # share one.
     # `session` (an MCP::ServerSession) is the connection the message came
     # on, for the state ruby-sdk keeps per connection: only that a second
     # `initialize` is refused. Without one, every message stands alone.
@@ -196,15 +203,11 @@ module MCP
         return mcp_failure(J.null, false, PARSE_ERROR, "Parse error", "Invalid JSON")
       end
 
-      shape = J.shape(parsed)
-      # Deliberate difference from ruby-sdk, which still takes batches:
-      # protocol 2025-06-18 removed them.
-      return mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Batches are not supported") if shape == "array"
-      unless shape == "object"
-        return mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request must be an array or a hash")
+      case J.shape(parsed)
+      when "object" then mcp_request(J.obj(parsed), session)
+      when "array" then mcp_batch(J.array(parsed), session)
+      else mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request must be an array or a hash")
       end
-
-      mcp_request(J.obj(parsed), session)
     rescue StandardError
       # Last-resort guard, as ruby-sdk: no id, no data.
       mcp_failure(J.null, false, INTERNAL_ERROR, "Internal error", nil)
@@ -247,11 +250,29 @@ module MCP
       raise ArgumentError, "A tool must have a name to be registered. Pass `name:` or use `tool_name` to assign one."
     end
 
+    # A batch, answered as ruby-sdk's JsonRpcHandler.handle: each element in
+    # turn, one answer alone, several in an array, "" for none. The answers
+    # are JSON texts already, so one that could not be written fails alone.
+    def mcp_batch(requests, session)
+      return mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request is an empty array") if requests.empty?
+
+      answers = []
+      requests.each do |request|
+        answer =
+          if J.shape(request) == "object"
+            mcp_request(J.obj(request), session)
+          else
+            mcp_failure(J.null, false, INVALID_REQUEST, "Invalid Request", "Request must be an object")
+          end
+        answers << answer unless answer.empty?
+      end
+      return "" if answers.empty?
+
+      answers.size == 1 ? answers[0] : "[" + answers.join(",") + "]"
+    end
+
     # One request object, checked as ruby-sdk's JsonRpcHandler#process_request.
     def mcp_request(message, session)
-      # A client's response to a request of ours (we send none).
-      return "" if !message.key?("method") && (message.key?("result") || message.key?("error"))
-
       id = message["id"]
       id_shape = J.shape(id)
       # A String id that is not valid UTF-8 cannot be written back, and an
@@ -484,7 +505,32 @@ module MCP
       missing = tool.mcp_required.reject { |k| args.key?(k) }
       return mcp_tool_error("Missing required arguments: " + missing.join(", ")) unless missing.empty?
 
+      if @validate_tool_call_arguments
+        errors = mcp_argument_errors(tool, tool_name, args)
+        return mcp_tool_error("Invalid arguments: " + errors.join(", ")) unless errors.empty?
+      end
+
       mcp_run_tool(tool, tool_name, args)
+    end
+
+    # The arguments' schema errors. Fails closed: a validator that raises
+    # is answered as a tool that raises.
+    def mcp_argument_errors(tool, tool_name, args)
+      Tool::Schema.errors!(mcp_schema_for_validation(tool), args.to_h)
+    rescue StandardError => e
+      $stderr.puts "MCP tool " + tool_name + " raised " + e.class.name.to_s + ": " + e.message.to_s
+      raise RequestError.new(INTERNAL_ERROR, "Internal error", "Internal error calling tool " + tool_name)
+    end
+
+    # The advertised input schema without its root `$schema`: ruby-sdk
+    # checks arguments as 2020-12 whatever dialect the schema names.
+    def mcp_schema_for_validation(tool)
+      schema = J.obj(tool.mcp_definition["inputSchema"])
+      return schema unless schema.key?("$schema")
+
+      copy = J.empty_hash
+      schema.each { |k, v| copy[k] = v unless k == "$schema" }
+      copy
     end
 
     # A RequestError the tool raises (ResourceNotFoundError, say) is
@@ -595,7 +641,7 @@ module MCP
       defined = @defined_resources[uri]
       handler = @read_handler
       if !defined.nil?
-        defined.mcp_read(uri, @server_context).each { |c| list << c.mcp_h }
+        mcp_defined_contents(defined, uri).each { |c| list << c }
       elsif !handler.nil?
         mcp_handler_contents(handler, Args.new(params)).each { |c| list << mcp_contents_h(c) }
       elsif !@defined_resources.empty?
@@ -607,6 +653,23 @@ module MCP
     rescue StandardError, NotImplementedError => e
       $stderr.puts "MCP resource " + uri + " raised " + e.class.name.to_s + ": " + e.message.to_s
       raise RequestError.new(INTERNAL_ERROR, "Internal error", "Internal error handling resources/read request")
+    end
+
+    # The wire contents a `define_resource` block answered.
+    def mcp_defined_contents(defined, uri)
+      list = J.empty_array
+      value = defined.mcp_read(uri, @server_context)
+      case value
+      when Resource::TextContents then list << value.mcp_h
+      when Hash then list << mcp_contents_h(value)
+      when Array then value.each { |item| list << mcp_contents_h(item) }
+      else list << mcp_text_h(defined, uri, value.to_s)
+      end
+      list
+    end
+
+    def mcp_text_h(defined, uri, text)
+      Resource::TextContents.new(uri: uri, text: text, mime_type: defined.resource.mime_type).mcp_h
     end
 
     # Calls the read handler; `return` in it as for Tool::Defined#call.

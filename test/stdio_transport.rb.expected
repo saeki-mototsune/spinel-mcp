@@ -17,3 +17,27 @@ nil
 0
 -- invalid UTF-8 does not end the loop
 [97, 110, 115, 119, 101, 114, 58, 255, 10, 97, 110, 115, 119, 101, 114, 58, 97, 102, 116, 101, 114, 10]
+-- a 40-byte line ends the connection
+nil
+answer:before
+-- the newline counts toward the limit: 15 bytes and a newline fit
+nil
+answer:xxxxxxxxxxxxxxx
+answer:short
+-- 16 bytes and a newline do not
+nil
+-- a final line without a newline: 15 bytes are served, 16 are not
+nil
+answer:yyyyyyyyyyyyyyy
+nil
+-- the limit is in bytes, not characters
+nil
+answer:日日日日日
+answer:ok
+nil
+-- invalid max_line_bytes
+max_line_bytes must be a positive Integer
+max_line_bytes must be a positive Integer
+-- Interrupt ends open quietly
+nil
+""

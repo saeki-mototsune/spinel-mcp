@@ -30,6 +30,57 @@ ArgumentError: Invalid JSON Schema: value at `/properties/a~1b~0/type` is not on
 accepted
 ArgumentError: Invalid JSON Schema: value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array
 ArgumentError: Invalid JSON Schema: value at `/properties/a/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/properties/a/type` is not an array
+-- every supported keyword is checked
+ArgumentError: Invalid JSON Schema: number at `/properties/a/minLength` is less than: 0
+ArgumentError: Invalid JSON Schema: value at `/properties/a/enum` is not an array
+ArgumentError: Invalid JSON Schema: value at `/properties/a/pattern` is not a string
+ArgumentError: Invalid JSON Schema: value at `/anyOf` is not an array
+ArgumentError: Invalid JSON Schema: value at `/$defs/a/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/$defs/a/type` is not an array, value at `/$defs/a/minItems` is not an integer
+ArgumentError: Invalid JSON Schema: array size at `/prefixItems` is less than: 1, value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], value at `/allOf/0` is not one of the types: ["object", "boolean"], array size at `/anyOf` is less than: 1, value at `/oneOf` is not an array, value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"], value at `/not` is not one of the types: ["object", "boolean"]
+ArgumentError: Invalid JSON Schema: value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/patternProperties` is not an object
+ArgumentError: Invalid JSON Schema: value at `/properties/a/enum` is not an array, value at `/patternProperties/^a/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/patternProperties/^a/type` is not an array
+ArgumentError: Invalid JSON Schema: number at `/multipleOf` is less than or equal to: 0, value at `/maximum` is not a number, value at `/exclusiveMaximum` is not a number, value at `/minimum` is not a number, value at `/exclusiveMinimum` is not a number, value at `/maxLength` is not an integer, number at `/maxItems` is less than: 0, value at `/uniqueItems` is not a boolean, value at `/maxProperties` is not an integer, value at `/minProperties` is not an integer
+ArgumentError: Invalid JSON Schema: value at `/$ref` is not a string, number at `/$defs/x/minLength` is less than: 0, value at `/properties/a/enum` is not an array, value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array, value at `/definitions/y/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/definitions/y/type` is not an array
+ArgumentError: Invalid JSON Schema: number at `/properties/a/properties/b/anyOf/0/minItems` is less than: 0
+ArgumentError: Invalid JSON Schema: number at `/items/maxLength` is less than: 0
+ArgumentError: Invalid JSON Schema: value at `/anyOf/0/required` is not an array
+accepted
+-- what ruby-sdk refuses before the metaschema, and by format
+ArgumentError: Invalid JSON Schema: end pattern with unmatched parenthesis: /(/
+ArgumentError: Invalid JSON Schema: target of repeat operator is not specified: /*/
+ArgumentError: Invalid JSON Schema: target of repeat operator is not specified: /+/
+ArgumentError: Invalid JSON Schema: value at `/patternProperties` does not match format: regex, value at `/patternProperties` does not match format: regex
+ArgumentError: Invalid JSON Schema: value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/patternProperties/(/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/patternProperties/(/type` is not an array, value at `/patternProperties` does not match format: regex, value at `/required` is not an array
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "http://example.com/s".
+ArgumentError: Invalid JSON Schema: only same-document $dynamicRef (starting with '#') is supported, got "other.json#/a".
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "".
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "second".
+ArgumentError: Invalid JSON Schema: value at `/properties/a/$ref` does not match format: uri-reference, value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "x".
+-- a broken pattern is quoted as written, or as rewritten when ruby-sdk's parser reads it
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /^a(/"
+"Invalid JSON Schema: unmatched close parenthesis: /a)$/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /(a$/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /a.(/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /\\d{2,1}\\z/"
+accepted
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /a\\/[^\n\r\\u2028\\u2029]{2,1}/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /[\t\n\v\f\r\\uFEFF\\p{Zs}\\u2028\\u2029]{2,1}\\z/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /(?a:\\b)\\/{2,1}/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /^\\S(/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /\\c$(/"
+"Invalid JSON Schema: upper is smaller than lower in repeat range: /\\u00E9\\/\\u2028\\x01{2,1}/"
+"Invalid JSON Schema: end pattern with unmatched parenthesis: /a\\uFEFF\\/\\/(/"
+accepted
+-- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schema places
+accepted
+-- depth 64 and 10000 objects at most
+accepted
+ArgumentError: Invalid JSON Schema: nesting exceeds the maximum depth of 64.
+accepted
+ArgumentError: Invalid JSON Schema: nesting exceeds the maximum depth of 64.
+accepted
+ArgumentError: Invalid JSON Schema: document exceeds the maximum of 10000 subschema objects.
 -- return in a define block, written in a method that has returned
 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"empty"}],"isError":false}}
 {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"q=x"}],"isError":false}}
@@ -76,3 +127,8 @@ filled
 true
 {"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"hello ann key?=true"}],"isError":false}}
 {"jsonrpc":"2.0","id":10,"result":{"content":[{"type":"text","text":"Missing required arguments: who"}],"isError":true}}
+-- annotation hints are sent as given, as ruby-sdk
+{"destructiveHint":1,"idempotentHint":[1,{"a":null}],"openWorldHint":{"x":"y"},"readOnlyHint":"yes","title":5}
+{"destructiveHint":false,"idempotentHint":false,"openWorldHint":true,"title":false}
+{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":1.5,"title":["a"]}
+{"destructiveHint":1,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":"yes","title":5}

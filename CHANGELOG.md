@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.1 - 2026-12-22
+
+Closes most of the remaining differences from ruby-sdk 1.14.0 (those left are
+in the README).
+
+- `tools/call` validates arguments against the input schema and answers
+  `Invalid arguments: ...` (`isError: true`), as ruby-sdk;
+  `MCP::Server.new(validate_tool_call_arguments: false)` turns it off. A
+  validator failure is answered `-32603`, as are, when reached, a `$ref` that
+  resolves to no schema and a `patternProperties` name that does not compile.
+  Calls whose arguments do not match the schema, which 0.1.0 ran, are now
+  refused: a tool whose schema says `integer` while clients send `"25"`
+  (which 0.1.0's `args.int` read as 25) now answers ``Invalid arguments: value
+  at `/n` is not an integer``. Fix the schema, or pass
+  `validate_tool_call_arguments: false` to keep 0.1.0's behavior.
+- `MCP::Tool::Schema`: a validator for a practical subset of JSON Schema
+  2020-12, with json_schemer's messages, used for arguments and for the
+  definition-time checks.
+- Definitions: every supported keyword is checked, and patterns that do not
+  compile (under Spinel, also a Unicode property its engine lacks, such as
+  `\p{Hiragana}` in 2026.11.29), non-local `$ref`s, and schemas too deep or
+  too large raise `ArgumentError`.
+- JSON-RPC batches are answered, as ruby-sdk. A client's response object is
+  now answered `-32600` (0.1.0 answered nothing).
+- `StdioTransport.new(max_line_bytes:)` (default 4 MiB): a longer line ends
+  the connection. Ctrl-C ends `open` without a backtrace.
+- A `define_resource` block may also return a `TextContents`, a Hash or an
+  Array of them.
+- Annotation values are sent as given, not coerced to booleans.
+
 ## 0.1.0 - 2026-12-22
 
 First release: a subset port of the server half of the MCP Ruby SDK v1.14.0

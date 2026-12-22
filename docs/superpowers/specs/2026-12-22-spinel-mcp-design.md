@@ -29,6 +29,8 @@ later.
     client's response). This is the single integration point for any HTTP
     layer (such as spinel-http) — the same contract an existing app's
     hand-written MCP handler uses.
+  - (Superseded in 0.1.1: a client's response is answered `-32600`, as
+    ruby-sdk, not `""`.)
   - Methods answered: `initialize`, `ping`, `tools/list`, `tools/call`,
     `prompts/list`, `prompts/get`, `resources/list`, `resources/read`,
     `resources/templates/list` (empty list), `logging/setLevel`,

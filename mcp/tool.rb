@@ -3,7 +3,7 @@ require_relative "args"
 require_relative "string_utils"
 require_relative "string_keys"
 require_relative "tool/annotations"
-require_relative "tool/schema_check"
+require_relative "tool/schema"
 require_relative "tool/response"
 require_relative "tool/defined"
 
@@ -144,12 +144,11 @@ module MCP
       # Schema#to_h: the dialect first unless given, then the given keys in
       # their order, then the root type when absent. nil (or a value that is
       # not a Hash, which ruby-sdk ignores) is the default, empty schema.
-      # Raises ArgumentError, as ruby-sdk, for a schema whose `type`,
-      # `required`, `properties` or `items` the JSON Schema metaschema
-      # refuses (MCP::Tool::SchemaCheck).
+      # Raises ArgumentError, as ruby-sdk, for a schema it refuses
+      # (MCP::Tool::Schema.definition_errors).
       def mcp_given_schema(schema, output)
         given = J.obj(StringKeys.value(schema))
-        errors = SchemaCheck.errors(given)
+        errors = Schema.definition_errors(given)
         raise ArgumentError, "Invalid JSON Schema: " + errors.join(", ") unless errors.empty?
 
         h = J.empty_hash
@@ -171,7 +170,7 @@ module MCP
       # Annotations given as a Hash (Symbol or String keys) or as an
       # MCP::Tool::Annotations. As ruby-sdk's `Annotations.new(**hash)`: a key
       # other than the five is an ArgumentError, a hint not given takes its
-      # default, and one given as nil is left out.
+      # default, and the values are sent as given, a nil one left out.
       def mcp_given_annotations(value)
         case value
         when Annotations then value
@@ -188,9 +187,8 @@ module MCP
             raise ArgumentError, label + unknown.map { |k| ":" + k }.join(", ")
           end
 
-          title = given.key?("title") && !given["title"].nil? ? J.str(given["title"]) : nil
           Annotations.new(
-            title: title,
+            title: given["title"],
             read_only_hint: mcp_hint(given, "read_only_hint", false),
             destructive_hint: mcp_hint(given, "destructive_hint", true),
             idempotent_hint: mcp_hint(given, "idempotent_hint", false),
@@ -199,13 +197,9 @@ module MCP
         end
       end
 
-      # A hint: its default when absent, nil when given as nil, else read as
-      # a boolean.
+      # A hint as given, or its default when absent.
       def mcp_hint(given, key, default)
-        return default unless given.key?(key)
-        return nil if given[key].nil?
-
-        J.bool(given[key])
+        given.key?(key) ? given[key] : default
       end
     end
   end

@@ -1,0 +1,20 @@
+{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool guarded"}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Invalid arguments: value at `/n` is not an integer"}],"isError":true}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"ran"}],"isError":false}}
+[]
+-- defects in the server's own schema, as ruby-sdk
+{"jsonrpc":"2.0","id":4,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool ref"}}
+{"jsonrpc":"2.0","id":5,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool ref"}}
+{"jsonrpc":"2.0","id":6,"result":{"content":[{"type":"text","text":"ran"}],"isError":false}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool names"}}
+{"jsonrpc":"2.0","id":8,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool names"}}
+{"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"Invalid arguments: string at `/s` does not match pattern: (?<=\\ba)b"}],"isError":true}}
+{"jsonrpc":"2.0","id":10,"result":{"content":[{"type":"text","text":"ran"}],"isError":false}}
+\p{Hiragana} in pattern: checked, or refused where the engine lacks it: true
+\p{Hiragana} in patternProperties: checked, or refused where the engine lacks it: true
+-- stderr (the reasons cut at the first colon: the engines word them apart)
+MCP tool guarded raised RuntimeError
+MCP tool ref raised ArgumentError
+MCP tool ref raised ArgumentError
+MCP tool names raised RegexpError
+MCP tool names raised RegexpError

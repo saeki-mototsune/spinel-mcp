@@ -6,7 +6,17 @@ module MCP
       # Newline-delimited JSON-RPC over two streams, as ruby-sdk's stdio
       # transport: one message per line in, one answer per line out.
       class StdioTransport
-        def initialize(server, input: $stdin, output: $stdout)
+        # Longest line read, newline included, as ruby-sdk: without a limit a
+        # peer that never sends a newline grows one String until memory ends.
+        MAX_LINE_BYTES = 4 * 1024 * 1024
+
+        def initialize(server, input: $stdin, output: $stdout, max_line_bytes: MAX_LINE_BYTES)
+          # A nil or negative limit would make #gets read without a bound.
+          unless max_line_bytes.is_a?(Integer) && max_line_bytes > 0
+            raise ArgumentError, "max_line_bytes must be a positive Integer"
+          end
+
+          @max_line_bytes = max_line_bytes
           @server = server
           @input = input
           @output = output
@@ -17,6 +27,10 @@ module MCP
         # MCP::ServerSession (so a second `initialize` is refused). Every
         # line is answered, a blank one with Parse error as ruby-sdk; an
         # empty answer (a notification) writes nothing.
+        #
+        # A line that reaches max_line_bytes before its newline ends the loop
+        # unanswered, as ruby-sdk: the rest of it is not read. Ctrl-C ends the
+        # loop too, without a backtrace.
         def open
           @open = true
           session = ServerSession.new(server: @server)
@@ -28,8 +42,9 @@ module MCP
           STDIN.set_encoding("UTF-8") if @input.equal?(STDIN)
           STDOUT.set_encoding("UTF-8") if @output.equal?(STDOUT)
           while @open
-            line = @input.gets
+            line = @input.gets("\n", @max_line_bytes)
             break if line.nil?
+            break if !line.end_with?("\n") && line.bytesize >= @max_line_bytes
 
             answer = session.handle_json(strip_frame(line))
             next if answer.empty?
@@ -37,6 +52,8 @@ module MCP
             @output.write(answer + "\n")
             @output.flush
           end
+          nil
+        rescue Interrupt
           nil
         end
 

@@ -1,0 +1,4 @@
+MCP tool boom_tool raised RuntimeError: secret
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"stdio_test","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32603,"message":"Internal error","data":"Internal error calling tool boom_tool"}}
+{"jsonrpc":"2.0","id":3,"result":{}}

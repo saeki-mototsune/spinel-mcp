@@ -38,3 +38,19 @@ jobs:
         run: |
           spinel --version
           spin test
+
+      # The README's first ruby block is examples/stdio/bin/stdio.rb; it is
+      # built and answers the README's three request lines over stdio.
+      - name: Stdio example
+        run: |
+          awk '/^```ruby$/ { inside = 1; next } /^```$/ && inside { exit } inside' README.md |
+            diff - examples/stdio/bin/stdio.rb
+          cd examples/stdio
+          spin build
+          out=$(printf '%s\n' \
+            '{"jsonrpc":"2.0","id":"1","method":"ping"}' \
+            '{"jsonrpc":"2.0","id":"2","method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":"3","method":"tools/call","params":{"name":"example_tool","arguments":{"message":"Hello"}}}' |
+            build/bin/stdio)
+          echo "$out"
+          echo "$out" | grep -F "Hello from example tool! Message: Hello"

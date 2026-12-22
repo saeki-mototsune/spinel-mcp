@@ -31,9 +31,11 @@ module MCP
         @description
       end
 
+      # The declared arguments; [] when none, as ruby-sdk.
       def arguments(value = nil)
         @arguments = value unless value.nil?
-        @arguments
+        declared = @arguments
+        declared.nil? ? [] : declared
       end
 
       def meta(value = nil)

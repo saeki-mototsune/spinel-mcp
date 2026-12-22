@@ -92,3 +92,4 @@ puts JSON.generate(MCP::Prompt::Argument.new(name: "n", title: "t", description:
 puts JSON.generate(MCP::Prompt::Message.new(role: "user", content: { "type" => "text", "text" => "h" }).to_h)
 puts JSON.generate(MCP::Prompt::Result.new(description: "only").mcp_h)
 puts JSON.generate(MCP::Prompt::Result.new(meta: { a: 1 }).mcp_h)
+puts MyApp::NoArgsPrompt.arguments.size

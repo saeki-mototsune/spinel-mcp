@@ -62,6 +62,11 @@ module MCP
 
     attr_reader :transport
 
+    # What a transport may leave out (`connect`, `connected?`, `server_info`,
+    # `protocol_version`) is asked of its class with `method_defined?`, where
+    # ruby-sdk uses `respond_to?`: Spinel 2026.12.22 cannot compile
+    # `respond_to?` here once a program's clients hold transports of more
+    # than one class.
     def initialize(transport:, max_pages: MAX_PAGES)
       raise ArgumentError, "max_pages must be a positive Integer" unless max_pages.is_a?(Integer) && max_pages > 0
 
@@ -72,12 +77,12 @@ module MCP
     # The server's InitializeResult as the transport keeps it (a Hash), nil
     # before `connect` and after `close`.
     def server_info
-      transport.server_info if transport.respond_to?(:server_info)
+      transport.server_info if transport.class.method_defined?(:server_info)
     end
 
     # The negotiated protocol version, nil before `connect`.
     def protocol_version
-      return transport.protocol_version if transport.respond_to?(:protocol_version)
+      return transport.protocol_version if transport.class.method_defined?(:protocol_version)
 
       info = server_info
       case info
@@ -105,7 +110,7 @@ module MCP
     # InitializeResult (a Hash), or nil for a transport without `connect`.
     # A transport already connected returns its cached result.
     def connect(client_info: nil, protocol_version: nil, capabilities: {})
-      return unless transport.respond_to?(:connect)
+      return unless transport.class.method_defined?(:connect)
 
       transport.connect(client_info: client_info, protocol_version: protocol_version, capabilities: capabilities)
     end
@@ -113,7 +118,7 @@ module MCP
     # Whether the transport completed the handshake (true for a transport
     # that keeps no such state).
     def connected?
-      return transport.connected? if transport.respond_to?(:connected?)
+      return transport.connected? if transport.class.method_defined?(:connected?)
 
       true
     end

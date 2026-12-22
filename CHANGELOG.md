@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Builds and passes its tests on Spinel 2026.12.22 (as well as 2026.11.29).
+
+- `MCP::Client` looks up the transport methods it may skip with
+  `method_defined?` on the transport's class instead of `respond_to?`, which
+  Spinel 2026.12.22 cannot compile once a program's clients hold transports
+  of more than one class (for example one over Stdio and one over HTTP).
+- Tests: the HTTP test server compares bytes (2026.12.22's `start_with?` is
+  false before a stray UTF-8 continuation byte), and the stdio test server
+  tags the environment it reads as UTF-8, which json 3 needs.
+
 ## 0.2.0 - 2026-12-22
 
 Adds the client: a subset port of ruby-sdk 1.14.0's `MCP::Client` on the

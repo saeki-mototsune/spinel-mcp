@@ -22,8 +22,10 @@ SERVER = <<~'RUBY'
   class EnvTool < MCP::Tool
     tool_name "env"
 
+    # The child inherits no LANG, so its ENV values are binary; json 3
+    # refuses to generate those, hence UTF-8 here.
     def self.call(args, ctx)
-      text = ["MCP_GIVEN", "MCP_PARENT", "PATH"].map { |k| k + "=" + (k == "PATH" ? (!ENV[k].nil?).to_s : ENV[k].to_s) }.join(" ")
+      text = ["MCP_GIVEN", "MCP_PARENT", "PATH"].map { |k| k + "=" + (k == "PATH" ? (!ENV[k].nil?).to_s : ENV[k].to_s.dup.force_encoding("UTF-8")) }.join(" ")
       MCP::Tool::Response.new([{ type: "text", text: text }])
     end
   end

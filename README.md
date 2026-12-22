@@ -1,14 +1,18 @@
 # spinel-mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server library for
-[Spinel](https://github.com/matz/spinel): package `mcp`, module `MCP`.
+A [Model Context Protocol](https://modelcontextprotocol.io) server and client
+library for [Spinel](https://github.com/matz/spinel): package `mcp`, module
+`MCP`.
 
 It is a subset port of the official
 [MCP Ruby SDK](https://github.com/modelcontextprotocol/ruby-sdk) (gem `mcp`)
-v1.14.0: the server half only (tools, prompts, resources, a JSON-RPC entry
-point and the stdio transport). Names and the JSON on the wire follow
-ruby-sdk; the differences are listed [below](#differences-from-ruby-sdk). It
-also runs under CRuby, and needs nothing beyond the standard `json` library.
+v1.14.0: a server (tools, prompts, resources, a JSON-RPC entry point and the
+stdio transport) and a [client](#client) (stdio and Streamable HTTP). Names
+and the JSON on the wire follow ruby-sdk; the differences are listed for the
+[server](#differences-from-ruby-sdk) and the
+[client](#client-differences-from-ruby-sdk). It also runs under CRuby, and
+needs only the standard library (`json` and `securerandom`; `net/http` and
+`uri` for the HTTP client).
 
 ## Install
 
@@ -16,14 +20,14 @@ Once the package is published to spin-index:
 
 ```toml
 [dependencies]
-mcp = "~> 0.1"
+mcp = "~> 0.2"
 ```
 
 Or straight from git:
 
 ```toml
 [dependencies]
-mcp = { git = "https://github.com/saeki-mototsune/spinel-mcp", ref = "v0.1.1" }
+mcp = { git = "https://github.com/saeki-mototsune/spinel-mcp", ref = "v0.2.0" }
 ```
 
 ## Quick Start
@@ -266,7 +270,7 @@ The server answers `resources/list`, `resources/read` and
 
 ## Behind HTTP
 
-There is no HTTP transport class: give the request body to `handle_json`. With
+There is no HTTP server transport class: give the request body to `handle_json`. With
 [spinel-http](https://github.com/saeki-mototsune/spinel-http), a handler can
 look like this (answer 202 with an empty body when there is nothing to say).
 Add it to your `spin.toml` beside `mcp`:
@@ -336,6 +340,131 @@ end
 answer = build_server(org_id).handle_json(request.body)
 ```
 
+## Client
+
+`MCP::Client.new(transport: transport, max_pages: 1000)` talks to an MCP server
+over a transport: `MCP::Client::Stdio` or `MCP::Client::HTTP`. It speaks the
+`initialize` lifecycle (protocol versions 2025-11-25, 2025-06-18, 2025-03-26
+and 2024-11-05).
+
+### Stdio
+
+This program spawns the Quick Start server, lists its tools and calls one. It
+is `examples/client`, built and run in CI: build `examples/stdio`, then
+`spin build && build/bin/client` in `examples/client`.
+
+```ruby
+require "mcp"
+
+# The server to spawn: the examples/stdio binary, or the path given.
+transport = MCP::Client::Stdio.new(command: ARGV[0] || "../stdio/build/bin/stdio", read_timeout: 10)
+client = MCP::Client.new(transport: transport)
+
+begin
+  client.connect
+  client.tools.each { |tool| puts MCP::J.str(tool.name) }
+
+  response = client.call_tool(name: "example_tool", arguments: { message: "Hello" })
+  MCP::J.array(MCP::J.obj(response["result"])["content"]).each do |item|
+    puts MCP::J.str(MCP::J.obj(item)["text"])
+  end
+ensure
+  transport.close
+end
+```
+
+`MCP::Client::Stdio.new(command:, args: [], env: nil, inherit_env: false,
+read_timeout: nil, max_line_bytes: 4 * 1024 * 1024)` spawns the server on
+`connect`. The server gets only a few variables of your environment (`HOME`,
+`PATH` and the like) plus `env:`, unless `inherit_env: true`; its stderr is
+discarded. `read_timeout` (seconds) bounds the wait for each answer; without
+it a silent server blocks the call.
+
+### HTTP
+
+`require "mcp"` does not load the HTTP transport: add
+`require "mcp/client/http"` after it. For an `https` URL a Spinel program also
+needs `require "openssl"`, which links the system libssl.
+
+```ruby
+require "mcp"
+require "mcp/client/http"
+require "openssl" # for https URLs
+
+transport = MCP::Client::HTTP.new(
+  url: "https://example.com/mcp",
+  headers: { "Authorization" => "Bearer " + ENV["MCP_TOKEN"].to_s },
+  read_timeout: 30
+)
+client = MCP::Client.new(transport: transport)
+
+begin
+  client.connect(client_info: { name: "my_client", version: "1.0.0" })
+  client.tools.each { |tool| puts MCP::J.str(tool.name) }
+  client.call_tool(name: "example_tool", arguments: { message: "Hello" })
+rescue MCP::Client::ServerError => e
+  $stderr.puts "server error " + MCP::J.int(e.code).to_s + ": " + e.message
+rescue MCP::Client::SessionExpiredError
+  $stderr.puts "session expired: connect again"
+rescue MCP::Client::RequestHandlerError => e
+  $stderr.puts e.message + " (" + e.error_type.to_s + ")"
+ensure
+  transport.close
+end
+```
+
+`MCP::Client::HTTP.new(url:, headers: {}, max_message_bytes: 4 * 1024 * 1024,
+read_timeout: nil, open_timeout: nil)` POSTs each message to `url` and reads a
+JSON or SSE answer. It keeps the session id the server gives, and `close` ends
+the session with a DELETE. Without the two timeouts, net/http's defaults
+apply.
+
+### Calls
+
+| Call | Returns |
+|---|---|
+| `connect(client_info: nil, protocol_version: nil, capabilities: {})` | the server's InitializeResult (a Hash); a second call returns it again |
+| `ping` | the empty result Hash |
+| `tools` | every tool, as `MCP::Client::Tool` (`name`, `title`, `description`, `input_schema`, `output_schema`, `annotations`, `icons`, `execution`, `meta`) |
+| `prompts`, `resources`, `resource_templates` | every item, as the parsed Hashes |
+| `list_tools(cursor: nil)`, `list_prompts`, `list_resources`, `list_resource_templates` | one page: the items, `next_cursor`, `meta`, `ttl_ms`, `cache_scope` |
+| `call_tool(name: nil, tool: nil, arguments: nil)` | the whole JSON-RPC response; the tool's result is `response["result"]` |
+| `read_resource(uri:)` | the Array of contents |
+| `get_prompt(name:, arguments: nil)` | the result Hash (`description`, `messages`) |
+
+`server_info`, `protocol_version`, `server_capabilities`, `instructions` and
+`connected?` tell what the handshake gave. The client has no `close`: call
+`transport.close`. The all-pages methods follow `nextCursor`, stop at a cursor
+already seen, and raise `PaginationLimitError` past `max_pages` pages. Values
+read from the server are parsed JSON with String keys; under Spinel narrow
+them with `MCP::J`.
+
+### Errors
+
+All of these are under `MCP::Client`.
+
+- `ServerError`: the server answered with a JSON-RPC error (`code`, `data`). A
+  tool that fails is not one: it is a result with `"isError": true`.
+- `RequestHandlerError`: no usable answer (the server could not be spawned,
+  exited or timed out; an HTTP error status or network failure; a failed
+  handshake). It has `error_type`, `original_error` and `request`, a Hash that
+  is `{}` when spawning or writing to the server failed, the server process had
+  exited, or the HTTP `close` failed; has only `"method"` for a refused
+  handshake (an error answer, a missing result, an unsupported version) and a
+  failed HTTP `send_notification`; and otherwise has `"method"` and
+  `"params"`.
+- `SessionExpiredError`, a `RequestHandlerError`: HTTP 404 for a request with a
+  session id. `connect` again to start a new session.
+- `ValidationError`: the answer's `result` is not an object where one is
+  needed.
+- `PaginationLimitError`: see above.
+
+Caller mistakes raise `ArgumentError` (a bad option, `call_tool` without
+`name:` or `tool:`, `protocol_version: "2026-07-28"`). Over stdio, a request
+made before `connect` raises `RuntimeError`, and arguments JSON cannot write
+(`Float::NAN`) raise `JSON::GeneratorError`, both as ruby-sdk; over HTTP the
+latter is a `RequestHandlerError`.
+
 ## Differences from ruby-sdk
 
 - A tool is `call(args, server_context)`, both positional, not
@@ -370,7 +499,8 @@ answer = build_server(org_id).handle_json(request.body)
   `MCP::Prompt::Defined`), not classes.
 - Content items are Hashes with String keys (`{ "type" => "text", ... }`) or
   `MCP::Content::Text`. Symbol-keyed Hashes are accepted and converted.
-- There is no HTTP transport class; `handle_json` is the integration point.
+- There is no HTTP transport class for the server; `handle_json` is the
+  integration point.
 - In a batch, a result too deeply nested to write fails that item alone
   (`-32603` with its id), where ruby-sdk fails the whole batch with one
   `-32603` without an id; a result that only just fits on its own also fits in
@@ -448,9 +578,63 @@ answer = build_server(org_id).handle_json(request.body)
   and `STDOUT`) when it serves them; a stream passed as `input:` or
   `output:` keeps its encoding.
 
-Not included: the client, OAuth, Streamable HTTP sessions and SSE, tasks,
+Not included in the server: OAuth, Streamable HTTP sessions and SSE, tasks,
 skills, apps, elicitation, sampling, roots, completions, progress,
 cancellation, subscriptions, pagination, instrumentation, and `MCP.configure`.
+
+## Client differences from ruby-sdk
+
+- The default `clientInfo.version` in `initialize` is this library's
+  `MCP::VERSION` (0.2.0), where ruby-sdk sends its own (1.14.0).
+- An object or array `protocolVersion` from the server is written as JSON in
+  the error message, not as Ruby's `inspect`.
+- Only the `initialize` lifecycle. `connect` has no `mode:` and does not probe
+  `server/discover` first (ruby-sdk's default is `:auto`, which does).
+  `protocol_version: "2026-07-28"` raises `ArgumentError`.
+- `MCP::Client::HTTP` needs `require "mcp/client/http"` after
+  `require "mcp"`, so that other programs do not compile net/http. Under
+  Spinel, https also needs `require "openssl"`.
+- HTTP uses net/http, not Faraday: there is no customizer block, the
+  `User-Agent` is net/http's (`headers:` can set it), and `read_timeout:` and
+  `open_timeout:` are keywords of `HTTP.new` that ruby-sdk does not have.
+- HTTP requests say `Accept-Encoding: identity`, so answers are not
+  compressed (ruby-sdk accepts gzip and deflate).
+- No proxy support under Spinel (its net/http has none).
+- Stdio starts the server with `Process.spawn` and `IO.pipe`, not `Open3`
+  (the Spinel release has no `IO.popen`). Any error while starting it is a
+  `RequestHandlerError` (ruby-sdk wraps only `ENOENT`, `EACCES` and
+  `ENOEXEC`).
+- Stdio `close`, after it has had to send `KILL`, also waits (up to 2 s) to
+  reap the server.
+- Stdio sends one request at a time: a request from another thread waits for
+  the one in flight, and its `read_timeout` starts at its turn. ruby-sdk keeps
+  several in flight.
+- What a server asks of the client depends on the transport, and there are no
+  handlers to register. Stdio answers `ping` and leaves other requests
+  unanswered, as ruby-sdk. HTTP answers `ping` and refuses the rest with
+  `-32601`. Server notifications are ignored.
+- Over HTTP, when the server answers `call_tool` with 202 or an empty body,
+  the result is `{}` (ruby-sdk: `nil`); `ping` then raises `ValidationError`
+  (ruby-sdk: `NoMethodError`).
+- `RequestHandlerError#request` has String keys (ruby-sdk: Symbol keys).
+- `original_error` is not a Faraday error: an HTTP error status gives
+  `MCP::Client::HTTP::StatusError` (with `status`), a network failure the
+  net/http or socket exception.
+- HTTP `close` returns `nil`. A DELETE that fails (other than 404 or 405)
+  raises `RequestHandlerError`; the session is cleared either way.
+- HTTP wraps a request JSON cannot write in `RequestHandlerError` (ruby-sdk
+  lets `JSON::GeneratorError` through).
+- A stream that ends without the response raises `RequestHandlerError`; it is
+  not resumed (SEP-1699), and no GET stream is opened to listen for server
+  messages.
+- `Mcp-Name` is not taken from `taskId`, and no `Mcp-Param-*` headers are
+  sent (both belong to features not included).
+- A server error without a String message has the message `""`.
+
+Not included in the client: OAuth, tasks, multi round-trip requests
+(`input_required`), elicitation, sampling, roots, completion, skills,
+cancellation, progress tokens, request `_meta` (`meta:`), `discover` and
+`server_implementation`.
 
 ## Spinel notes
 
@@ -468,6 +652,12 @@ cancellation, subscriptions, pagination, instrumentation, and `MCP.configure`.
   it to the type you expect before using it, for example
   `MCP::J.int(MCP::J.obj(server_context)["org_id"])` (an org id of at most 18
   digits; use `MCP::J.str` for a larger one).
+- Known compiler issue on matz/spinel main f7d08816 when one program uses
+  both client transports: building an `MCP::Client` over `MCP::Client::Stdio`
+  and another over `MCP::Client::HTTP` in the same program stops the build
+  with `internal error: a presence test reads the version cell ...`. Release
+  2026.11.29 builds and runs it (`test/client_both.rb`), as does a program
+  that uses one of them.
 
 ## Development
 

@@ -46,7 +46,7 @@ handshake failures
   connected=false server_info=nil
   init-noresult: Server initialization failed: missing result in response [internal_error] {"method":"initialize"}
   connected=false server_info=nil
-  protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake
+  protocol version "2026-07-28" cannot be negotiated through the legacy `initialize` handshake; use `mode: :modern` (or `:auto`) instead
 a server that goes away
   exit: Server process closed stdout unexpectedly [internal_error] {"method":"exit","params":null}
   after: Server process has exited [internal_error] {}

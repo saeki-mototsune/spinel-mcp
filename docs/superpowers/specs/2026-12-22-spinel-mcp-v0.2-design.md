@@ -7,7 +7,7 @@ Date: 2026-12-22 · Status: approved (scope and approach). Builds on
 
 v0.1 lists 15 differences from ruby-sdk 1.14.0 in README "Differences from
 ruby-sdk". Close the ones Spinel allows, so a tool definition written for
-ruby-sdk behaves the same under spinel-mcp, and release it as 0.2.0.
+ruby-sdk behaves the same under spinel-mcp. (Planned as 0.2.0; released as 0.1.1 at the owner's decision.)
 
 ## Goals
 
@@ -84,7 +84,7 @@ upstream.
 ## Done when
 
 README Differences updated (removed items gone, ignored keywords listed),
-spec/CHANGELOG 0.2.0 entry, version 0.2.0 in spin.toml and `MCP::VERSION`,
+spec/CHANGELOG 0.1.1 entry, version 0.1.1 in spin.toml and `MCP::VERSION`,
 tests per goal, CI green.
 
 ## As built

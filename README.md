@@ -16,14 +16,14 @@ Once the package is published to spin-index:
 
 ```toml
 [dependencies]
-mcp = "~> 0.2"
+mcp = "~> 0.1"
 ```
 
 Or straight from git:
 
 ```toml
 [dependencies]
-mcp = { git = "https://github.com/saeki-mototsune/spinel-mcp", ref = "v0.2.0" }
+mcp = { git = "https://github.com/saeki-mototsune/spinel-mcp", ref = "v0.1.1" }
 ```
 
 ## Quick Start
@@ -157,11 +157,11 @@ wrong. `validate_tool_call_arguments: false` on `MCP::Server.new` turns this
 off (it takes only `true` or `false`); missing required arguments are reported
 either way.
 
-Upgrading from 0.1: validation is on by default, so a call 0.1 ran is refused
+Upgrading from 0.1.0: validation is on by default, so a call 0.1.0 ran is refused
 when its arguments do not match the schema. With `AddTool` above, a client
-that sends `{"a": "25", "b": 1}` (0.1's `args.int("a")` read `"25"` as 25) is
+that sends `{"a": "25", "b": 1}` (0.1.0's `args.int("a")` read `"25"` as 25) is
 now answered ``Invalid arguments: value at `/a` is not an integer``. Fix the
-schema to say what clients send (`type: ["integer", "string"]`), or keep 0.1's
+schema to say what clients send (`type: ["integer", "string"]`), or keep 0.1.0's
 behavior with `MCP::Server.new(..., validate_tool_call_arguments: false)`.
 
 `MCP::Tool::Response.new(content = nil, error: false, structured_content: nil)`:

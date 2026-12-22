@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - 2026-12-22
+## 0.1.1 - 2026-12-22
 
 Closes most of the remaining differences from ruby-sdk 1.14.0 (those left are
 in the README).

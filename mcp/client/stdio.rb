@@ -78,8 +78,9 @@ module MCP
 
         request = Wire.initialize_request(client_info, protocol_version, capabilities)
         start unless @started
-        result = Wire.initialize_result(exchange(request, @generation))
-        write(Wire.initialized_notification)
+        generation = @generation
+        result = Wire.initialize_result(exchange(request, generation))
+        write(Wire.initialized_notification, J.empty_hash, generation)
         @server_info = result
         @initialized = true
         result
@@ -111,7 +112,7 @@ module MCP
       def send_notification(notification:)
         start unless @started
         connect unless connected?
-        write(notification)
+        write(notification, J.empty_hash, @generation)
         nil
       end
 
@@ -146,8 +147,12 @@ module MCP
           close_stream(child_out)
         end
         stdin.sync = true
-        @stdin = stdin
-        @stdout = stdout
+        # Under the write lock, so that a write that finds this stdin also
+        # finds the generation of the `close` before it.
+        @write_mutex.synchronize do
+          @stdin = stdin
+          @stdout = stdout
+        end
         @read_buffer = String.new(encoding: Encoding::BINARY)
         @reaped = false
         @started = true
@@ -162,9 +167,19 @@ module MCP
         @started = false
         @initialized = false
         @server_info = nil
-        @generation += 1
-        close_stream(@stdin)
-        close_stream(@stdout)
+        # A write in progress holds the lock and may be blocked on a full
+        # pipe, which only closing its stdin ends: wait for the lock only
+        # when it is free. A write checks the generation under the lock, and
+        # `start` publishes the next stdin under it, so none reaches the
+        # next server either way.
+        locked = @write_mutex.try_lock
+        begin
+          @generation += 1
+          close_stream(@stdin)
+          close_stream(@stdout)
+        ensure
+          @write_mutex.unlock if locked
+        end
         @read_buffer = String.new(encoding: Encoding::BINARY)
 
         return if exited_within?(CLOSE_TIMEOUT)
@@ -241,8 +256,11 @@ module MCP
         raise failure("Transport closed while waiting for server response", info) if generation != @generation
       end
 
-      def write(message)
+      # `generation` is the caller's: nothing is written after a `close` that
+      # followed it, not even to the server of a later `connect`.
+      def write(message, info, generation)
         @write_mutex.synchronize do
+          ensure_open!(info, generation)
           ensure_running!
           line = JSON.generate(message) + "\n"
           begin
@@ -263,7 +281,7 @@ module MCP
         info = Wire.request_info(request["method"], request["params"])
         @exchange_mutex.synchronize do
           ensure_open!(info, generation)
-          write(request)
+          write(request, info, generation)
           deadline = @read_timeout > 0.0 ? monotonic + @read_timeout : 0.0
           response = J.null
           loop do
@@ -282,7 +300,7 @@ module MCP
 
             frame = parse_frame(line, info)
             if Wire.server_request?(frame)
-              answer_ping(frame)
+              answer_ping(frame, generation)
             elsif J.shape(frame) == "object" && Wire.answers?(frame, request)
               response = frame
               break
@@ -307,8 +325,8 @@ module MCP
       end
 
       # Any other server request is left unanswered, as ruby-sdk's stdio.
-      def answer_ping(frame)
-        write(Wire.pong(frame)) if Wire.answerable_ping?(frame)
+      def answer_ping(frame, generation)
+        write(Wire.pong(frame), J.empty_hash, generation) if Wire.answerable_ping?(frame)
       rescue RequestHandlerError
         # Best effort: not an error of the request whose response is awaited.
       end

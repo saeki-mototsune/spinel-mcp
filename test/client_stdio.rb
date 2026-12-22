@@ -55,6 +55,7 @@ FAKE = <<~'RUBY'
       else out(jsonrpc: "2.0", id: id, result: { protocolVersion: "2025-11-25", capabilities: {}, serverInfo: { name: "fake", version: "0" } })
       end
     when "silent" then nil
+    when "deaf" then sleep 30 # reads nothing more
     when "exit"
       sleep 0.3
       exit 0
@@ -376,6 +377,25 @@ puts "close fails the request in flight and the one queued behind it"
   call(shared, "after") if reconnect
   shared.close
 end
+
+puts "close ends a write that fills the pipe"
+# The server reads nothing after "deaf", so the big notification's write
+# blocks while it holds the write lock: close must not wait for that lock.
+blocked = fake
+blocked.connect
+blocked.send_notification(notification: message("deaf", ""))
+big = message("big", "")
+big["params"] = { "text" => "z" * 1_000_000 }
+writer = Thread.new do
+  blocked.send_notification(notification: big)
+  "big: written"
+rescue MCP::Client::RequestHandlerError => e
+  "big: " + e.message
+end
+sleep 0.5
+started = clock
+blocked.close
+puts "  " + writer.value + " closed within 5s=" + (clock - started < 5).to_s
 
 puts "close ends a server that will not exit"
 ["lingering", "stubborn"].each do |mode|

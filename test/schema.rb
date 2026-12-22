@@ -7,6 +7,12 @@ def check(schema, value)
   puts schema + " " + value + " => " + JSON.generate(MCP::Tool::Schema.errors(pair[0], pair[1]))
 end
 
+# The same for a value too long to print: label stands for it.
+def check_large(schema, label, value)
+  pair = JSON.parse("[" + schema + "," + value + "]")
+  puts schema + " " + label + " => " + JSON.generate(MCP::Tool::Schema.errors(pair[0], pair[1]))
+end
+
 puts "-- type"
 check('{"type":"string"}', '"a"')
 check('{"type":"string"}', '1')
@@ -72,6 +78,18 @@ check('{"multipleOf":0.3333333333333333}', '1')
 check('{"multipleOf":7}', '0')
 check('{"multipleOf":1e-30}', '10')
 check('{"multipleOf":0}', '10')
+check('{"maximum":100}', '1e400')
+check('{"minimum":1}', '1e400')
+check('{"minimum":1e400}', '1')
+check('{"minItems":1e400}', '[1]')
+check('{"multipleOf":10}', '1e400')
+check('{"multipleOf":10}', '-1e400')
+check('{"multipleOf":1e400}', '10')
+check('{"multipleOf":1e400}', '0')
+check('{"type":"integer"}', '1e400')
+check('{"type":"number"}', '1e400')
+check('{"exclusiveMaximum":1e400}', '1e400')
+check('{"const":1e400}', '1')
 
 puts "-- strings"
 check('{"minLength":2}', '"ab"')
@@ -175,6 +193,13 @@ check('{"$ref":"#"}', '1')
 check('{"properties":{"next":{"$ref":"#"}},"required":["v"]}', '{"v":1,"next":{"v":2,"next":{}}}')
 check('{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}', '1')
 check('{"anyOf":[{"$ref":"#"},{"$ref":"#"}],"type":"string"}', '1')
+check('{"allOf":[{"$ref":"#"},{"$ref":"#"},{"$ref":"#"}],"type":"string"}', '1')
+check('{"not":{"$ref":"#"}}', '1')
+kids = "[" + (['{"name":"k"}'] * 10_001).join(",") + ",{}]"
+check_large('{"type":"object","properties":{"kids":{"type":"array","items":{"$ref":"#"}}},"required":["name"]}', '{"name":"r","kids":<10,001 named kids, then {}>}', '{"name":"r","kids":' + kids + '}')
+list = "{}"
+59.times { list = '{"v":1,"next":' + list + '}' }
+check_large('{"properties":{"next":{"$ref":"#"}},"required":["v"]}', '<60-deep list, the last without v>', list)
 check('{"$defs":{"a":{"anyOf":[{"type":"integer"},{"$ref":"#/$defs/b"}]},"b":{"items":{"$ref":"#/$defs/a"}}},"$ref":"#/$defs/a"}', '[1,[2,["x"]]]')
 check('{"$ref":"#/$defs/s","type":"string","$defs":{"s":{"minLength":3}}}', '1')
 check('{"$ref":"#/$defs/s","type":"string","$defs":{"s":{"minLength":3}}}', '"ab"')

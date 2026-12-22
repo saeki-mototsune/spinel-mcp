@@ -16,15 +16,15 @@ module MCP
     # (README: Differences from ruby-sdk).
     #
     # `errors` never raises. A `$ref` that cannot be resolved checks
-    # nothing. `$ref`s nest at most MAX_REF_DEPTH deep on one path, and one
-    # call follows at most MAX_REFS of them: past either bound the branch
-    # passes (json_schemer recurses until the stack runs out on a schema
-    # such as `{"$ref": "#"}`), so a cyclic schema ends, and soon.
+    # nothing. A `$ref` that does not move into the value is bounded: at one
+    # place in the value, a `$ref` to a target already followed there (a
+    # cycle such as `{"$ref": "#"}` or two `$defs` naming each other), or
+    # one past MAX_REF_CHAIN in a row, checks nothing -- it passes, so under
+    # `not` it reads as a match (json_schemer recurses until the stack runs
+    # out). Recursion that moves into the value (`items`, `properties`, ...)
+    # starts a new chain and is not bounded.
     module Schema
-      MAX_REF_DEPTH = 50
-      MAX_REFS = 10_000
-      # The $refs followed in the current call (one slot, so it can change).
-      REFS_FOLLOWED = [0]
+      MAX_REF_CHAIN = 50
 
       # The checks of one schema or keyword, as json_schemer's Result: valid
       # or not, the message when it is a leaf of the output, the nested
@@ -62,9 +62,8 @@ module MCP
       def self.errors(schema, value)
         found = [String.new]
         found.pop
-        REFS_FOLLOWED[0] = 0
         begin
-          node = check_schema(schema, value, "", schema, 0, false)
+          node = check_schema(schema, value, "", schema, fresh_chain, false)
           collect(node, found) unless node.valid
         rescue StandardError
           found.clear
@@ -92,7 +91,7 @@ module MCP
 
       # A schema's result. `additional` is whether it is an
       # additionalProperties subschema (whose `false` has its own message).
-      def self.check_schema(schema, value, loc, root, depth, additional)
+      def self.check_schema(schema, value, loc, root, chain, additional)
         if schema == false
           text = additional ? "object property at " + where(loc) + " is a disallowed additional property" : "value at " + where(loc) + " does not match schema"
           return Node.new(false, text, false)
@@ -110,18 +109,18 @@ module MCP
           kw = s[k]
           r = nil
           case k
-          when "$ref" then r = check_ref(kw, value, loc, root, depth)
-          when "allOf", "anyOf", "oneOf" then r = check_list(k, kw, value, loc, root, depth)
-          when "not" then r = check_not(kw, value, loc, root, depth)
+          when "$ref" then r = check_ref(kw, value, loc, root, chain)
+          when "allOf", "anyOf", "oneOf" then r = check_list(k, kw, value, loc, root, chain)
+          when "not" then r = check_not(kw, value, loc, root, chain)
           when "prefixItems"
             if J.shape(kw) == "array" && J.shape(value) == "array"
               prefix_count = [J.array(kw).size, J.array(value).size].min
-              r = check_prefix(J.array(kw), J.array(value), loc, root, depth)
+              r = check_prefix(J.array(kw), J.array(value), loc, root)
             end
-          when "items" then r = check_items(kw, value, prefix_count < 0 ? 0 : prefix_count, loc, root, depth)
-          when "properties" then r = check_properties(kw, value, evaluated, loc, root, depth)
-          when "patternProperties" then r = check_pattern_properties(kw, value, evaluated, loc, root, depth)
-          when "additionalProperties" then r = check_additional(kw, value, evaluated, loc, root, depth)
+          when "items" then r = check_items(kw, value, prefix_count < 0 ? 0 : prefix_count, loc, root)
+          when "properties" then r = check_properties(kw, value, evaluated, loc, root)
+          when "patternProperties" then r = check_pattern_properties(kw, value, evaluated, loc, root)
+          when "additionalProperties" then r = check_additional(kw, value, evaluated, loc, root)
           else r = check_leaf(k, kw, value, loc)
           end
           node.adopt(r) unless r.nil?
@@ -138,17 +137,27 @@ module MCP
         loc + "/" + token.gsub("~", "~0").gsub("/", "~1")
       end
 
-      def self.check_ref(ref, value, loc, root, depth)
+      # The $refs followed at one place in the value: empty again when
+      # evaluation moves into a member of the value.
+      def self.fresh_chain
+        chain = [String.new]
+        chain.pop
+        chain
+      end
+
+      def self.check_ref(ref, value, loc, root, chain)
         return nil unless J.shape(ref) == "string"
-        return nil if depth >= MAX_REF_DEPTH || REFS_FOLLOWED[0] >= MAX_REFS
 
-        REFS_FOLLOWED[0] += 1
+        key = J.str(ref)
+        return nil if chain.include?(key) || chain.size >= MAX_REF_CHAIN
 
-        target = resolve(J.str(ref), root)
+        target = resolve(key, root)
         return nil if target.nil?
 
         additional = target[1] == true
-        check_schema(target[0], value, loc, root, depth + 1, additional)
+        longer = chain.dup
+        longer << key
+        check_schema(target[0], value, loc, root, longer, additional)
       end
 
       # [schema, additional] for a same-document reference, or nil. As
@@ -249,10 +258,10 @@ module MCP
         -1
       end
 
-      def self.check_list(k, kw, value, loc, root, depth)
+      def self.check_list(k, kw, value, loc, root, chain)
         return nil unless J.shape(kw) == "array"
 
-        kids = J.array(kw).map { |sub| check_schema(sub, value, loc, root, depth, false) }
+        kids = J.array(kw).map { |sub| check_schema(sub, value, loc, root, chain, false) }
         passed = kids.count { |c| c.valid }
         case k
         when "allOf"
@@ -266,38 +275,38 @@ module MCP
         node
       end
 
-      def self.check_not(kw, value, loc, root, depth)
-        sub = check_schema(kw, value, loc, root, depth, false)
+      def self.check_not(kw, value, loc, root, chain)
+        sub = check_schema(kw, value, loc, root, chain, false)
         node = Node.new(!sub.valid, "value at " + where(loc) + " matches `not` schema", false)
         sub.children.each { |c| node.add(c) }
         node
       end
 
-      def self.check_prefix(list, items, loc, root, depth)
+      def self.check_prefix(list, items, loc, root)
         node = Node.new(true, String.new, false)
         items.each_with_index do |item, i|
           break if i >= list.size
 
-          r = check_schema(list[i], item, join(loc, i.to_s), root, depth, false)
+          r = check_schema(list[i], item, join(loc, i.to_s), root, fresh_chain, false)
           node.adopt(r)
         end
         finish(node, "array items at " + where(loc) + " do not match corresponding `prefixItems` schemas")
       end
 
-      def self.check_items(kw, value, offset, loc, root, depth)
+      def self.check_items(kw, value, offset, loc, root)
         return nil unless J.shape(value) == "array"
 
         node = Node.new(true, String.new, false)
         J.array(value).each_with_index do |item, i|
           next if i < offset
 
-          r = check_schema(kw, item, join(loc, i.to_s), root, depth, false)
+          r = check_schema(kw, item, join(loc, i.to_s), root, fresh_chain, false)
           node.adopt(r)
         end
         finish(node, "array items at " + where(loc) + " do not match `items` schema")
       end
 
-      def self.check_properties(kw, value, evaluated, loc, root, depth)
+      def self.check_properties(kw, value, evaluated, loc, root)
         return nil unless J.shape(value) == "object" && J.shape(kw) == "object"
 
         obj = J.obj(value)
@@ -306,13 +315,13 @@ module MCP
           next unless obj.key?(name)
 
           evaluated << name
-          r = check_schema(sub, obj[name], join(loc, name), root, depth, false)
+          r = check_schema(sub, obj[name], join(loc, name), root, fresh_chain, false)
           node.adopt(r)
         end
         finish(node, "object properties at " + where(loc) + " do not match corresponding `properties` schemas")
       end
 
-      def self.check_pattern_properties(kw, value, evaluated, loc, root, depth)
+      def self.check_pattern_properties(kw, value, evaluated, loc, root)
         return nil unless J.shape(value) == "object" && J.shape(kw) == "object"
 
         obj = J.obj(value)
@@ -322,21 +331,21 @@ module MCP
             next unless matches?(pattern, name)
 
             evaluated << name
-            r = check_schema(sub, v, join(loc, name), root, depth, false)
+            r = check_schema(sub, v, join(loc, name), root, fresh_chain, false)
             node.adopt(r)
           end
         end
         finish(node, "object properties at " + where(loc) + " do not match corresponding `patternProperties` schemas")
       end
 
-      def self.check_additional(kw, value, evaluated, loc, root, depth)
+      def self.check_additional(kw, value, evaluated, loc, root)
         return nil unless J.shape(value) == "object"
 
         node = Node.new(true, String.new, false)
         J.obj(value).each do |name, v|
           next if evaluated.include?(name)
 
-          r = check_schema(kw, v, join(loc, name), root, depth, true)
+          r = check_schema(kw, v, join(loc, name), root, fresh_chain, true)
           node.adopt(r)
         end
         finish(node, "object properties at " + where(loc) + " do not match `additionalProperties` schema")
@@ -371,7 +380,7 @@ module MCP
           Node.new(same?(kw, value, false), "value at " + at + " is not: " + text(kw), false)
         when "multipleOf"
           return nil unless number?(kw) && number?(value)
-          return nil if J.float(kw) == 0.0 # json_schemer raises ZeroDivisionError
+          return nil if float(kw) == 0.0 # json_schemer raises ZeroDivisionError
 
           Node.new(multiple?(value, kw), "number at " + at + " is not a multiple of: " + text(kw), false)
         when "maximum", "exclusiveMaximum", "minimum", "exclusiveMinimum"
@@ -453,7 +462,10 @@ module MCP
         when "integer"
           return true if s == "integer"
 
-          number?(v) && J.float(v) % 1.0 == 0.0
+          return false unless number?(v)
+
+          f = float(v)
+          f.finite? && f % 1.0 == 0.0
         when "string", "array", "object" then s == t
         else true
         end
@@ -467,16 +479,26 @@ module MCP
           when Integer then return a.to_i <=> b.to_i
           end
         end
-        x = J.float(a)
-        y = J.float(b)
+        x = float(a)
+        y = float(b)
         x < y ? -1 : (x > y ? 1 : 0)
+      end
+
+      # A number as a Float, Infinity kept (J.float makes it 0.0): JSON's
+      # 1e400 is Infinity.
+      def self.float(v)
+        case v
+        when Integer then v.to_f
+        when Float then v.to_f
+        else 0.0
+        end
       end
 
       def self.compare_count(n, b)
         case b
         when Integer then n <=> b.to_i
         else
-          y = J.float(b)
+          y = float(b)
           n.to_f < y ? -1 : (n.to_f > y ? 1 : 0)
         end
       end
@@ -526,16 +548,20 @@ module MCP
       # BigDecimal(value.to_s).modulo(by).zero?, as json_schemer: exact on
       # the decimal texts of both numbers.
       def self.multiple?(value, by)
+        # BigDecimal: Infinity modulo anything is NaN, x modulo Infinity is x.
+        return false unless float(value).finite?
+        return true if float(value) == 0.0
+        return false unless float(by).finite?
+
         a = decimal(J.str(value))
         b = decimal(J.str(by))
-        return true if a[0] == "0"
 
         e = a[1] < b[1] ? a[1] : b[1]
         divisor_digits = b[0].size + b[1] - e
         if divisor_digits > 17
           return false if a[0].size + a[1] - e < divisor_digits
 
-          q = J.float(value) / J.float(by)
+          q = float(value) / float(by)
           return q.finite? && q % 1.0 == 0.0
         end
         divisor = (b[0] + "0" * (b[1] - e)).to_i

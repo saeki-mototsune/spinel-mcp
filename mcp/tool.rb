@@ -3,7 +3,6 @@ require_relative "args"
 require_relative "string_utils"
 require_relative "string_keys"
 require_relative "tool/annotations"
-require_relative "tool/schema_check"
 require_relative "tool/schema"
 require_relative "tool/response"
 require_relative "tool/defined"
@@ -145,12 +144,11 @@ module MCP
       # Schema#to_h: the dialect first unless given, then the given keys in
       # their order, then the root type when absent. nil (or a value that is
       # not a Hash, which ruby-sdk ignores) is the default, empty schema.
-      # Raises ArgumentError, as ruby-sdk, for a schema whose `type`,
-      # `required`, `properties` or `items` the JSON Schema metaschema
-      # refuses (MCP::Tool::SchemaCheck).
+      # Raises ArgumentError, as ruby-sdk, for a schema the JSON Schema
+      # metaschema refuses (MCP::Tool::Schema::METASCHEMA).
       def mcp_given_schema(schema, output)
         given = J.obj(StringKeys.value(schema))
-        errors = SchemaCheck.errors(given)
+        errors = Schema.errors(Schema::METASCHEMA, given)
         raise ArgumentError, "Invalid JSON Schema: " + errors.join(", ") unless errors.empty?
 
         h = J.empty_hash

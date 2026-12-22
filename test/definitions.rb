@@ -71,6 +71,52 @@ show_error do
   Class.new(MCP::Tool) { input_schema(properties: { a: { type: "strin" } }) }
 end
 
+puts "-- every supported keyword is checked"
+[
+  { properties: { a: { minLength: -1 } } },
+  { properties: { a: { enum: "x" } } },
+  # ruby-sdk raises TypeError here, while compiling the pattern
+  { properties: { a: { pattern: 5 } } },
+  { anyOf: {} },
+  { "$defs": { a: { type: "strin", minItems: 1.5 } } },
+  { anyOf: [], allOf: [5], oneOf: {}, not: 3, prefixItems: [] },
+  { additionalProperties: 1, patternProperties: [] },
+  { properties: { a: { enum: "x" } }, patternProperties: { "^a" => { type: 1 } } },
+  { multipleOf: 0, maximum: "1", exclusiveMaximum: true, minimum: [], exclusiveMinimum: {}, maxLength: "1",
+    maxItems: -1, uniqueItems: "yes", maxProperties: 1.5, minProperties: nil, const: { a: 1 }, enum: [] },
+  { required: ["a"], "$defs": { x: { minLength: -1 } }, definitions: { y: { type: 1 } },
+    properties: { a: { enum: 1 } }, type: "bad", "$ref": 1 },
+  { properties: { a: { properties: { b: { anyOf: [{ minItems: -2 }] } } } } }
+].each do |schema|
+  show_error { MCP::Tool.define(name: "s", input_schema: schema) }
+end
+show_error { MCP::Tool.define(name: "s", output_schema: { items: { maxLength: -1 } }) }
+show_error do
+  Class.new(MCP::Tool) { output_schema(anyOf: [{ required: "a" }]) }
+end
+show_error do
+  MCP::Tool.define(name: "s", input_schema: {
+    type: "object",
+    "$defs": { name: { type: "string", minLength: 1, maxLength: 9, pattern: "^a" } },
+    definitions: { flag: true },
+    properties: {
+      name: { "$ref": "#/$defs/name" },
+      kind: { enum: ["a", "b"] },
+      one: { const: 1 },
+      list: { type: "array", prefixItems: [{ type: "string" }], items: { type: "integer" },
+              minItems: 1, maxItems: 3, uniqueItems: true },
+      num: { type: "number", minimum: 0, maximum: 10, exclusiveMinimum: -1, exclusiveMaximum: 11, multipleOf: 0.5 },
+      any: { anyOf: [{ type: "string" }, false] },
+      each: { oneOf: [{ type: "null" }], allOf: [true], not: { type: "string" } }
+    },
+    patternProperties: { "^x" => { type: "string" } },
+    additionalProperties: false,
+    required: ["name"],
+    minProperties: 1,
+    maxProperties: 7
+  })
+end
+
 puts "-- return in a define block, written in a method that has returned"
 def build_server
   server = MCP::Server.new(name: "early")

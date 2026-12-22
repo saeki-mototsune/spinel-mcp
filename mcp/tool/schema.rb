@@ -26,6 +26,70 @@ module MCP
     module Schema
       MAX_REF_CHAIN = 50
 
+      # The JSON Schema 2020-12 metaschema, restricted to the keywords above
+      # (and `$defs`/`definitions`, which `$ref` reads): the definition-time
+      # check is `errors(METASCHEMA, schema)`, as ruby-sdk's. Shaped as
+      # json_schemer's, which gives the messages and their order: one branch
+      # per vocabulary, so a subschema that is neither an object nor a boolean
+      # is reported eight times, and keywords in the metaschema's order. A
+      # vocabulary with no supported keyword is only its `type`.
+      # `$dynamicRef` to "meta" is written `$ref` to "#", and `format` (of
+      # `pattern` and `patternProperties` names) is left out.
+      METASCHEMA = JSON.parse(<<~'SCHEMA')
+        {
+          "allOf": [
+            { "type": ["object", "boolean"],
+              "properties": {
+                "$ref": { "type": "string" },
+                "$defs": { "type": "object", "additionalProperties": { "$ref": "#" } } } },
+            { "type": ["object", "boolean"],
+              "properties": {
+                "prefixItems": { "$ref": "#/$defs/schemaArray" },
+                "items": { "$ref": "#" },
+                "additionalProperties": { "$ref": "#" },
+                "properties": { "type": "object", "additionalProperties": { "$ref": "#" } },
+                "patternProperties": { "type": "object", "additionalProperties": { "$ref": "#" } },
+                "allOf": { "$ref": "#/$defs/schemaArray" },
+                "anyOf": { "$ref": "#/$defs/schemaArray" },
+                "oneOf": { "$ref": "#/$defs/schemaArray" },
+                "not": { "$ref": "#" } } },
+            { "type": ["object", "boolean"] },
+            { "type": ["object", "boolean"],
+              "properties": {
+                "type": { "anyOf": [
+                  { "$ref": "#/$defs/simpleTypes" },
+                  { "type": "array", "items": { "$ref": "#/$defs/simpleTypes" }, "minItems": 1, "uniqueItems": true } ] },
+                "enum": { "type": "array" },
+                "multipleOf": { "type": "number", "exclusiveMinimum": 0 },
+                "maximum": { "type": "number" },
+                "exclusiveMaximum": { "type": "number" },
+                "minimum": { "type": "number" },
+                "exclusiveMinimum": { "type": "number" },
+                "maxLength": { "$ref": "#/$defs/nonNegativeInteger" },
+                "minLength": { "$ref": "#/$defs/nonNegativeInteger" },
+                "pattern": { "type": "string" },
+                "maxItems": { "$ref": "#/$defs/nonNegativeInteger" },
+                "minItems": { "$ref": "#/$defs/nonNegativeInteger" },
+                "uniqueItems": { "type": "boolean" },
+                "maxProperties": { "$ref": "#/$defs/nonNegativeInteger" },
+                "minProperties": { "$ref": "#/$defs/nonNegativeInteger" },
+                "required": { "type": "array", "items": { "type": "string" }, "uniqueItems": true } } },
+            { "type": ["object", "boolean"] },
+            { "type": ["object", "boolean"] },
+            { "type": ["object", "boolean"] }
+          ],
+          "type": ["object", "boolean"],
+          "properties": {
+            "definitions": { "type": "object", "additionalProperties": { "$ref": "#" } }
+          },
+          "$defs": {
+            "schemaArray": { "type": "array", "minItems": 1, "items": { "$ref": "#" } },
+            "nonNegativeInteger": { "type": "integer", "minimum": 0 },
+            "simpleTypes": { "enum": ["array", "boolean", "integer", "null", "number", "object", "string"] }
+          }
+        }
+      SCHEMA
+
       # The checks of one schema or keyword, as json_schemer's Result: valid
       # or not, the message when it is a leaf of the output, the nested
       # results, and whether the output stops here (oneOf matching twice).

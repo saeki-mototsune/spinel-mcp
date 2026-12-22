@@ -131,9 +131,9 @@ end
 
 `input_schema` and `output_schema` take keywords, as above, or one Hash
 (Symbol or String keys), with any JSON Schema keywords (`type`, `items`,
-`oneOf`, `additionalProperties`, ...). A schema whose `type`, `required`,
-`properties` or `items` JSON Schema refuses raises `ArgumentError`
-("Invalid JSON Schema: ..."). `annotations` takes the five keywords of
+`oneOf`, `additionalProperties`, ...). A schema JSON Schema refuses raises
+`ArgumentError` ("Invalid JSON Schema: ..."; see
+[Differences](#differences-from-ruby-sdk) for what is checked). `annotations` takes the five keywords of
 `MCP::Tool::Annotations` (another key raises `ArgumentError`) or an
 `MCP::Tool::Annotations`.
 
@@ -339,10 +339,19 @@ answer = build_server(org_id).handle_json(request.body)
 - JSON-RPC batches are refused with `-32600 Invalid Request`.
 - Arguments are not validated against the JSON Schema. The schema is
   advertised, and only missing required arguments are reported.
-- A tool's schemas are checked against the JSON Schema metaschema for
-  `type`, `required`, `properties` and `items` only (in the root and under
-  `properties` and `items`), with ruby-sdk's messages; ruby-sdk checks every
-  keyword. Annotation hints are read as booleans (`MCP::J.bool`); ruby-sdk
+- A tool's schemas are checked against the JSON Schema metaschema, with
+  ruby-sdk's messages, for these keywords only: `type`, `enum`, `required`,
+  `properties`, `additionalProperties`, `patternProperties`, `items`,
+  `prefixItems`, `minItems`, `maxItems`, `uniqueItems`, `minLength`,
+  `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`,
+  `exclusiveMaximum`, `multipleOf`, `minProperties`, `maxProperties`,
+  `anyOf`, `oneOf`, `allOf`, `not`, `$ref`, `$defs` and `definitions`.
+  ruby-sdk checks every keyword; it also refuses a `pattern` or
+  `patternProperties` name that is not a regular expression, a `$ref` to
+  another document, and a schema nested past 64 levels or with more than
+  10,000 objects. A `pattern` that is not a String raises `ArgumentError`
+  here and `TypeError` in ruby-sdk.
+- Annotation hints are read as booleans (`MCP::J.bool`); ruby-sdk
   sends what it was given.
 - `MCP::Server#handle_json` alone keeps no connection state, so it answers a
   second `initialize`; `MCP::ServerSession#handle_json` (used by the stdio

@@ -8,14 +8,20 @@ in the README).
 - `tools/call` validates arguments against the input schema and answers
   `Invalid arguments: ...` (`isError: true`), as ruby-sdk;
   `MCP::Server.new(validate_tool_call_arguments: false)` turns it off. A
-  validator failure is answered `-32603`. Calls whose arguments do not match
-  the schema, which 0.1.0 ran, are now refused.
+  validator failure is answered `-32603`, as are, when reached, a `$ref` that
+  resolves to no schema and a `patternProperties` name that does not compile.
+  Calls whose arguments do not match the schema, which 0.1.0 ran, are now
+  refused: a tool whose schema says `integer` while clients send `"25"`
+  (which 0.1.0's `args.int` read as 25) now answers ``Invalid arguments: value
+  at `/n` is not an integer``. Fix the schema, or pass
+  `validate_tool_call_arguments: false` to keep 0.1.0's behavior.
 - `MCP::Tool::Schema`: a validator for a practical subset of JSON Schema
   2020-12, with json_schemer's messages, used for arguments and for the
   definition-time checks.
 - Definitions: every supported keyword is checked, and patterns that do not
-  compile, non-local `$ref`s, and schemas too deep or too large raise
-  `ArgumentError`.
+  compile (under Spinel, also a Unicode property its engine lacks, such as
+  `\p{Hiragana}` in 2026.11.29), non-local `$ref`s, and schemas too deep or
+  too large raise `ArgumentError`.
 - JSON-RPC batches are answered, as ruby-sdk. A client's response object is
   now answered `-32600` (0.1.0 answered nothing).
 - `StdioTransport.new(max_line_bytes:)` (default 4 MiB): a longer line ends

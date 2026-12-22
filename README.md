@@ -157,6 +157,13 @@ wrong. `validate_tool_call_arguments: false` on `MCP::Server.new` turns this
 off (it takes only `true` or `false`); missing required arguments are reported
 either way.
 
+Upgrading from 0.1: validation is on by default, so a call 0.1 ran is refused
+when its arguments do not match the schema. With `AddTool` above, a client
+that sends `{"a": "25", "b": 1}` (0.1's `args.int("a")` read `"25"` as 25) is
+now answered ``Invalid arguments: value at `/a` is not an integer``. Fix the
+schema to say what clients send (`type: ["integer", "string"]`), or keep 0.1's
+behavior with `MCP::Server.new(..., validate_tool_call_arguments: false)`.
+
 `MCP::Tool::Response.new(content = nil, error: false, structured_content: nil)`:
 pass `error: true` (read as a boolean) for a failure the model should read.
 When no content is given and `structured_content` is not a Hash, the answer
@@ -392,6 +399,11 @@ answer = build_server(org_id).handle_json(request.body)
   `$defs` naming each other), or more than 50 `$ref`s in a row, checks nothing
   at that point, so under `not` it reads as a match; ruby-sdk recurses until
   the stack runs out.
+- As in ruby-sdk, `anyOf`, `allOf` and `oneOf` check every branch, so a
+  schema with two or more branches that each recurse into the value
+  (`{"anyOf": [{"items": {"$ref": "#"}}, {"items": {"$ref": "#"}}]}`) costs
+  about 2^depth on arguments nested depth deep (at most 100, JSON's limit on
+  a request). Let one branch recurse.
 - Numbers are compared exactly only between two Integers, otherwise as
   Floats; `multipleOf` with a divisor of more than 17 significant digits uses
   Float division.

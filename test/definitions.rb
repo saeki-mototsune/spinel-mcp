@@ -117,6 +117,45 @@ show_error do
   })
 end
 
+puts "-- what ruby-sdk refuses before the metaschema, and by format"
+[
+  { pattern: "(" },
+  { properties: { b: { pattern: "[" } }, "$defs": { a: { pattern: "*" } } },
+  { not: { pattern: "(" }, anyOf: [{ pattern: "+" }] },
+  { patternProperties: { "(" => {}, "[" => {} } },
+  { patternProperties: { "(" => { type: 1 } }, additionalProperties: 5, required: 1 },
+  { "$ref": "http://example.com/s" },
+  { "$dynamicRef": "other.json#/a" },
+  { const: { "$ref": "" } },
+  { a: { "$ref": "first" }, b: { "$ref": "second" }, pattern: "(" },
+  { properties: { a: { "$ref": "#a b" } }, type: 1 }
+].each do |schema|
+  show_error { MCP::Tool.define(name: "s", input_schema: schema) }
+end
+show_error { MCP::Tool.define(name: "s", output_schema: { items: { "$ref": "x" } }) }
+puts "-- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schema places"
+show_error do
+  MCP::Tool.define(name: "s", input_schema: {
+    "$ref": "#/$defs/missing",
+    properties: { a: { "$ref": "#nope" }, b: { pattern: "(?<=\\b)a" }, c: { pattern: "\\p{Greek}\\p{L}" } },
+    patternProperties: { "*" => {}, "(?<=a+)b" => {} },
+    const: { pattern: "(" }, default: { pattern: "(" }, examples: [{ pattern: "(" }]
+  })
+end
+puts "-- depth 64 and 10000 objects at most"
+[63, 64].each do |n|
+  deep = JSON.parse('{"not":' * n + "{}" + "}" * n)
+  show_error { MCP::Tool.define(name: "s", input_schema: deep) }
+end
+[62, 63].each do |n|
+  deep = JSON.parse('{"const":' + "[" * n + "1" + "]" * n + "}")
+  show_error { MCP::Tool.define(name: "s", input_schema: deep) }
+end
+[9999, 10000].each do |n|
+  wide = JSON.parse('{"allOf":[' + (["{}"] * n).join(",") + "]}")
+  show_error { MCP::Tool.define(name: "s", input_schema: wide) }
+end
+
 puts "-- return in a define block, written in a method that has returned"
 def build_server
   server = MCP::Server.new(name: "early")

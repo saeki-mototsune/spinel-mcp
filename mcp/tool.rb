@@ -144,11 +144,11 @@ module MCP
       # Schema#to_h: the dialect first unless given, then the given keys in
       # their order, then the root type when absent. nil (or a value that is
       # not a Hash, which ruby-sdk ignores) is the default, empty schema.
-      # Raises ArgumentError, as ruby-sdk, for a schema the JSON Schema
-      # metaschema refuses (MCP::Tool::Schema::METASCHEMA).
+      # Raises ArgumentError, as ruby-sdk, for a schema it refuses
+      # (MCP::Tool::Schema.definition_errors).
       def mcp_given_schema(schema, output)
         given = J.obj(StringKeys.value(schema))
-        errors = Schema.errors(Schema::METASCHEMA, given)
+        errors = Schema.definition_errors(given)
         raise ArgumentError, "Invalid JSON Schema: " + errors.join(", ") unless errors.empty?
 
         h = J.empty_hash

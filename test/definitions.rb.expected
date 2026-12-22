@@ -45,6 +45,27 @@ ArgumentError: Invalid JSON Schema: number at `/properties/a/properties/b/anyOf/
 ArgumentError: Invalid JSON Schema: number at `/items/maxLength` is less than: 0
 ArgumentError: Invalid JSON Schema: value at `/anyOf/0/required` is not an array
 accepted
+-- what ruby-sdk refuses before the metaschema, and by format
+ArgumentError: Invalid JSON Schema: end pattern with unmatched parenthesis: /(/
+ArgumentError: Invalid JSON Schema: target of repeat operator is not specified: /*/
+ArgumentError: Invalid JSON Schema: target of repeat operator is not specified: /+/
+ArgumentError: Invalid JSON Schema: value at `/patternProperties` does not match format: regex, value at `/patternProperties` does not match format: regex
+ArgumentError: Invalid JSON Schema: value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/additionalProperties` is not one of the types: ["object", "boolean"], value at `/patternProperties/(/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/patternProperties/(/type` is not an array, value at `/patternProperties` does not match format: regex, value at `/required` is not an array
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "http://example.com/s".
+ArgumentError: Invalid JSON Schema: only same-document $dynamicRef (starting with '#') is supported, got "other.json#/a".
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "".
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "second".
+ArgumentError: Invalid JSON Schema: value at `/properties/a/$ref` does not match format: uri-reference, value at `/type` is not one of: ["array", "boolean", "integer", "null", "number", "object", "string"], value at `/type` is not an array
+ArgumentError: Invalid JSON Schema: only same-document $ref (starting with '#') is supported, got "x".
+-- accepted, as ruby-sdk: refs that resolve nowhere, patterns out of schema places
+accepted
+-- depth 64 and 10000 objects at most
+accepted
+ArgumentError: Invalid JSON Schema: nesting exceeds the maximum depth of 64.
+accepted
+ArgumentError: Invalid JSON Schema: nesting exceeds the maximum depth of 64.
+accepted
+ArgumentError: Invalid JSON Schema: document exceeds the maximum of 10000 subschema objects.
 -- return in a define block, written in a method that has returned
 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"empty"}],"isError":false}}
 {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"q=x"}],"isError":false}}

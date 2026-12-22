@@ -1,0 +1,31 @@
+file:///readme
+db://rows,file:///readme,file:///plain,file:///fails
+{"jsonrpc":"2.0","id":1,"result":{"resources":[{"uri":"db://rows","name":"rows","description":"行","mimeType":"application/json"},{"uri":"file:///readme","name":"readme","title":"説明書","mimeType":"text/markdown"},{"uri":"file:///plain","name":"plain"},{"uri":"file:///fails","name":"fails"}]}}
+{"jsonrpc":"2.0","id":2,"result":{"contents":[{"uri":"file:///readme","mimeType":"text/markdown","text":"# 読んでね file:///readme 組織"}]}}
+{"jsonrpc":"2.0","id":3,"result":{"contents":[{"uri":"db://rows","mimeType":"application/json","text":"[1,2]"},{"uri":"db://rows/more","text":"続き 組織 追加"}]}}
+{"jsonrpc":"2.0","id":4,"result":{"contents":[{"uri":"file:///plain","text":""}]}}
+{"jsonrpc":"2.0","id":5,"error":{"code":-32602,"message":"Resource not found: file:///nope","data":{"uri":"file:///nope"}}}
+{"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Invalid params","data":"Missing or invalid uri"}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Invalid params","data":"Missing or invalid uri"}}
+{"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Invalid params","data":"Missing or invalid uri"}}
+{"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Invalid params","data":"Missing or invalid uri"}}
+{"jsonrpc":"2.0","id":10,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling resources/read request"}}
+{"jsonrpc":"2.0","id":11,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling resources/read request"}}
+{"jsonrpc":"2.0","id":12,"result":{}}
+{"jsonrpc":"2.0","id":13,"result":{"resourceTemplates":[]}}
+{"jsonrpc":"2.0","id":14,"result":{"resourceTemplates":[]}}
+{"jsonrpc":"2.0","id":"s-1","result":{"contents":[{"uri":"file:///readme","mimeType":"text/markdown","text":"# 読んでね file:///readme 組織"}]}}
+{"jsonrpc":"2.0","id":15,"error":{"code":-32602,"message":"Resource not found: file:///�","data":{"uri":"file:///�"}}}
+stderr:
+MCP resource file:///fails raised ArgumentError: inner
+MCP resource db://boom raised RuntimeError: secret
+{"jsonrpc":"2.0","id":16,"error":{"code":-32603,"message":"Internal error","data":"Internal error handling resources/read request"}}
+true
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Resource not found: file:///b","data":{"uri":"file:///b"}}}
+{"jsonrpc":"2.0","id":2,"result":{"contents":[{"uri":"file:///a","text":"a"}]}}
+{"jsonrpc":"2.0","id":1,"result":{"contents":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"resources":[{"uri":"db://rows","name":"rows","description":"行","mimeType":"application/json"}]}}
+{"jsonrpc":"2.0","id":1,"result":{"resources":[]}}
+{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found","data":"Server does not support resources (required for resources/list)"}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"Method not found","data":"Server does not support resources (required for resources/read)"}}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"Method not found","data":"Server does not support resources (required for resources/templates/list)"}}

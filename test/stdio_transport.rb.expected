@@ -1,0 +1,19 @@
+-- blank lines (answered too), notification, no final newline
+nil
+answer:first
+answer:
+answer:
+answer:padded
+answer:日本語
+answer:last
+6
+-- close stops after the current line
+nil
+answer:one
+answer:close-now
+2
+-- empty input
+nil
+0
+-- invalid UTF-8 does not end the loop
+[97, 110, 115, 119, 101, 114, 58, 255, 10, 97, 110, 115, 119, 101, 114, 58, 97, 102, 116, 101, 114, 10]

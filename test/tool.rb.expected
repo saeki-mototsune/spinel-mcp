@@ -1,0 +1,50 @@
+{"name":"echo_tool","description":"Echoes the message","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
+custom.name-1
+{"name":"add","description":"adds","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}
+{"name":"full_tool","title":"Full","description":"everything","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"kind":{"type":"string","enum":["a","b"]}},"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"n":{"type":"integer"}},"required":["n"],"type":"object"},"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false,"title":"F"},"_meta":{"vendor":{"level":2}}}
+{"name":"defined","title":"T","description":"d","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"required":["q"],"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"r":{"type":"string"}},"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":true,"readOnlyHint":false},"_meta":{"k":"v"}}
+message
+0
+full_tool
+Echoes the message
+{"content":[{"type":"text","text":"echo こんにちは"}],"isError":false}
+false
+{"content":[{"text":"5","type":"text"}],"isError":false}
+http_get_tool
+echo_tool
+echo
+get_abc_thing2_go
+Tool names only allowed characters: uppercase and lowercase ASCII letters (A-Z, a-z), digits (0-9), underscore (_), hyphen (-), and dot (.).
+Tool names should be between 1 and 128 characters in length (inclusive).
+Tool names should be between 1 and 128 characters in length (inclusive).
+128
+Subclasses must implement call
+{"content":[],"isError":true}
+{"content":[],"isError":false}
+{"content":[{"type":"text","text":"s"}],"isError":false,"structuredContent":{"n":1}}
+{"text":"t","type":"text"}
+echo_tool
+custom.name-1
+add
+{"content":[{"type":"text","text":"echo m"}],"isError":false}
+{"content":[{"text":"2","type":"text"}],"isError":false}
+first
+{"name":"first","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}
+{"content":[{"text":"1st","type":"text"}],"isError":false}
+0
+echo_tool
+{"name":"echo_tool","description":"Echoes the message","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"message":{"type":"string"}},"required":["message"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true}}
+{"content":[{"type":"text","text":"echo x"}],"isError":false}
+1
+second
+{"name":"second","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}
+{"content":[{"text":"2nd","type":"text"}],"isError":false}
+0
+{"content":[{"text":"1st","type":"text"}],"isError":false}
+{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":false}
+{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true,"title":"A"}
+{"content":[{"type":"text","text":"own order"},{"text":"t","type":"text"}],"isError":false}
+{"name":"string_keyed","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"q":{"type":"string"}},"required":["q"],"additionalProperties":false,"type":"object"},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"r":{"type":"string"}},"required":["r"],"type":"object"},"annotations":{"destructiveHint":true,"idempotentHint":false,"openWorldHint":true,"readOnlyHint":true,"title":"S"}}
+q
+{"name":"symbol_extra","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"n":{"type":"integer"}},"additionalProperties":false,"required":["n"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"array","items":{"type":"string"}}}
+n

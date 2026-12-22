@@ -1,0 +1,40 @@
+-- a tool name that is not a String names no tool
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: 5"}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32602,"message":"Invalid params","data":"Tool not found: true"}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"five"}],"isError":false}}
+-- _meta must be an object (or null) on every method
+{"jsonrpc":"2.0","id":10,"error":{"code":-32602,"message":"Invalid params: _meta must be an object","data":"Invalid params: _meta must be an object"}}
+{"jsonrpc":"2.0","id":11,"error":{"code":-32602,"message":"Invalid params: _meta must be an object","data":"Invalid params: _meta must be an object"}}
+{"jsonrpc":"2.0","id":12,"error":{"code":-32602,"message":"Invalid params: _meta must be an object","data":"Invalid params: _meta must be an object"}}
+{"jsonrpc":"2.0","id":13,"error":{"code":-32602,"message":"Invalid params: _meta must be an object","data":"Invalid params: _meta must be an object"}}
+{"jsonrpc":"2.0","id":14,"error":{"code":-32602,"message":"Invalid params: _meta must be an object","data":"Invalid params: _meta must be an object"}}
+{"jsonrpc":"2.0","id":15,"error":{"code":-32602,"message":"Invalid params: _meta must be an object","data":"Invalid params: _meta must be an object"}}
+{"jsonrpc":"2.0","id":16,"result":{}}
+{"jsonrpc":"2.0","id":17,"result":{}}
+{"jsonrpc":"2.0","id":18,"error":{"code":-32601,"message":"Method not found","data":"nope"}}
+{"jsonrpc":"2.0","id":19,"error":{"code":-32601,"message":"Method not found","data":"Server does not support prompts (required for prompts/list)"}}
+-- list methods refuse array params
+{"jsonrpc":"2.0","id":20,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":21,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":22,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":23,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":24,"result":{"tools":[{"name":"5","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}]}}
+{"jsonrpc":"2.0","id":25,"result":{"tools":[{"name":"5","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}}]}}
+{"jsonrpc":"2.0","id":26,"result":{}}
+-- one session answers initialize once
+false
+{"jsonrpc":"2.0","id":30,"error":{"code":-32602,"message":"Invalid params","data":"Missing or invalid protocolVersion"}}
+false
+{"jsonrpc":"2.0","id":31,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"envelope","version":"0.1.0"}}}
+true
+{"jsonrpc":"2.0","id":32,"error":{"code":-32600,"message":"Invalid Request","data":"Invalid Request: Server already initialized"}}
+{"jsonrpc":"2.0","id":33,"error":{"code":-32602,"message":"Invalid params","data":"Invalid params"}}
+{"jsonrpc":"2.0","id":34,"result":{}}
+envelope
+-- handle_json without a session: every message stands alone
+{"jsonrpc":"2.0","id":35,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"envelope","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":36,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"envelope","version":"0.1.0"}}}
+-- over stdio, as ruby-sdk's transport
+{"jsonrpc":"2.0","id":40,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"envelope","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":41,"error":{"code":-32600,"message":"Invalid Request","data":"Invalid Request: Server already initialized"}}
+{"jsonrpc":"2.0","id":42,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true},"prompts":{"listChanged":true},"resources":{"listChanged":true},"logging":{}},"serverInfo":{"name":"envelope","version":"0.1.0"}}}

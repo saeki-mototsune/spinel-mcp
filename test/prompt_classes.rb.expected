@@ -1,0 +1,40 @@
+{"name":"greeting","description":"Greets someone","arguments":[{"name":"name","title":"Name","description":"who to greet","required":true}]}
+{"name":"full","title":"Full","description":"everything","arguments":[{"name":"a","required":false},{"name":"b","required":true},{"name":"c","required":true}],"_meta":{"vendor":{"level":2}}}
+{"name":"no_args_prompt"}
+{"name":"plain"}
+{"name":"defined","title":"T","description":"d","arguments":[{"name":"q","description":"query","required":true}],"_meta":{"k":"v"}}
+{"name":"greeting","description":"Greets someone","arguments":[{"name":"name","title":"Name","description":"who to greet","required":true}]}
+{"name":"plain"}
+greeting
+Greets someone
+{"description":"greeting","messages":[{"role":"user","content":{"text":"こんにちは、太郎","type":"text"}}]}
+{"messages":[{"role":"assistant","content":{"type":"text","text":"plain y"}}]}
+{"messages":[]}
+name
+b,c
+0
+0
+q
+greeting
+{"name":"greeting","description":"Greets someone","arguments":[{"name":"name","title":"Name","description":"who to greet","required":true}]}
+1
+{"description":"greeting","messages":[{"role":"user","content":{"text":"こんにちは、花子","type":"text"}}]}
+plain
+{"name":"plain"}
+0
+{"messages":[{"role":"assistant","content":{"type":"text","text":"plain "}}]}
+first
+{"name":"first"}
+0
+{"messages":[{"role":"user","content":{"text":"1st","type":"text"}}]}
+second
+{"name":"second"}
+0
+{"messages":[{"role":"user","content":{"text":"2nd","type":"text"}}]}
+{"messages":[{"role":"user","content":{"text":"1st","type":"text"}}]}
+Subclasses must implement template
+{"name":"n","title":"t","description":"d","required":false}
+{"role":"user","content":{"type":"text","text":"h"}}
+{"description":"only","messages":[]}
+{"messages":[],"_meta":{"a":1}}
+0

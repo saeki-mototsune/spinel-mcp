@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Matz's Spinel: the library must build and pass with the upstream release.
+  upstream:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.3"
+
+      - uses: ./.github/actions/setup-spinel
+        with:
+          repository: matz/spinel
+          tag: "2026.11.29"
+          cache-name: upstream
+
+      - name: Standalone check
+        run: |
+          script/check-standalone --self-test
+          script/check-standalone
+
+      - name: Tests
+        run: |
+          spinel --version
+          spin test
+
+      # The README's first ruby block is examples/stdio/bin/stdio.rb; it is
+      # built and answers the README's three request lines over stdio.
+      - name: Stdio example
+        run: |
+          awk '/^```ruby$/ { inside = 1; next } /^```$/ && inside { exit } inside' README.md |
+            diff - examples/stdio/bin/stdio.rb
+          cd examples/stdio
+          spin build
+          out=$(printf '%s\n' \
+            '{"jsonrpc":"2.0","id":"1","method":"ping"}' \
+            '{"jsonrpc":"2.0","id":"2","method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":"3","method":"tools/call","params":{"name":"example_tool","arguments":{"message":"Hello"}}}' |
+            build/bin/stdio)
+          echo "$out"
+          echo "$out" | grep -F "Hello from example tool! Message: Hello"

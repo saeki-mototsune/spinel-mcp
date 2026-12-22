@@ -1,0 +1,11 @@
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"org-app","version":"1.0"},"instructions":"Read-only access. Start with list_projects to get project ids."}}
+[]
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"list_projects","description":"Projects of the organization","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{},"type":"object"},"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":true}},{"name":"list_issues","description":"Issues of one project","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"project_id":{"type":"integer"}},"required":["project_id"],"type":"object"},"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":true}}]}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"projects of org 5"}],"isError":false}}
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"issues of org 5 project 4"}],"isError":false}}
+{"jsonrpc":"2.0","id":5,"result":{"content":[{"type":"text","text":"Missing required arguments: project_id"}],"isError":true}}
+{"jsonrpc":"2.0","id":6,"error":{"code":-32601,"message":"Method not found","data":"Server does not support prompts (required for prompts/list)"}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32601,"message":"Method not found","data":"Server does not support resources (required for resources/list)"}}
+{"jsonrpc":"2.0","id":8,"result":{}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"issues of org 9 project 4"}],"isError":false}}
+{"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"issues of org 5 project 4"}],"isError":false}}

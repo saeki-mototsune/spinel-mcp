@@ -118,10 +118,11 @@ module MCP
       true
     end
 
-    # `ping`: the (empty) result Hash. A result that is not an object raises
-    # ValidationError.
+    # `ping`: the (empty) result Hash. A result that is not an object (or no
+    # response object at all) raises ValidationError.
     def ping
-      result = request("ping", J.null)["result"]
+      response = request("ping", J.null)
+      result = J.shape(response) == "object" ? J.obj(response)["result"] : J.null
       raise ValidationError, "Response validation failed: missing or invalid `result`" unless J.shape(result) == "object"
 
       J.obj(result)
@@ -242,7 +243,9 @@ module MCP
     # `tools/call` by `name:` or by a `tool:` from `tools`; `arguments` (a
     # Hash with Symbol or String keys) is left out when nil. Returns the whole
     # JSON-RPC response Hash, as ruby-sdk: the tool's result is its "result"
-    # (a tool error is a result with "isError": true, not an exception).
+    # (a tool error is a result with "isError": true, not an exception). When
+    # the transport returns no response object (an HTTP 202 or empty body,
+    # where ruby-sdk returns nil) this returns an empty Hash.
     def call_tool(name: nil, tool: nil, arguments: nil)
       params = J.empty_hash
       if !name.nil?
@@ -253,7 +256,7 @@ module MCP
         raise ArgumentError, "Either `name:` or `tool:` must be provided."
       end
       params["arguments"] = StringKeys.value(arguments) unless arguments.nil?
-      request("tools/call", params)
+      J.obj(request("tools/call", params))
     end
 
     # `resources/read`: the Array of contents (text or blob objects).
@@ -273,8 +276,11 @@ module MCP
 
     private
 
-    # Sends one request and returns the response Hash; a JSON-RPC error
-    # answer raises ServerError. `params` is left out when nil.
+    # Sends one request and returns what the transport returned: the
+    # response Hash, or (an HTTP 202 or empty body; a transport of your own)
+    # something else, which the callers check as ruby-sdk's client does
+    # (`is_a?(Hash)` / `result_hash`). A JSON-RPC error answer raises
+    # ServerError. `params` is left out when nil.
     def request(method, params)
       body = J.empty_hash
       body["jsonrpc"] = Wire::JSONRPC
@@ -282,8 +288,11 @@ module MCP
       body["method"] = method
       body["params"] = params unless params.nil?
       response = transport.send_request(request: body)
-      if response.key?("error")
-        error = response["error"]
+      return response unless J.shape(response) == "object"
+
+      answer = J.obj(response)
+      if answer.key?("error")
+        error = answer["error"]
         unless J.shape(error) == "object"
           raise ServerError.new("Server returned a malformed JSON-RPC error object", code: J.null)
         end
@@ -304,9 +313,14 @@ module MCP
     end
 
     # The response's result object: {} when it has none, ValidationError
-    # when it is not an object.
+    # when it is not an object or the response is not an object (as
+    # ruby-sdk's result_hash).
     def result_hash(response)
-      result = response["result"]
+      unless J.shape(response) == "object"
+        raise ValidationError, "Response validation failed: missing or invalid `result`"
+      end
+
+      result = J.obj(response)["result"]
       return J.empty_hash if result.nil?
       return J.obj(result) if J.shape(result) == "object"
 

@@ -68,6 +68,7 @@ class Transport
   def paging=(mode)
     @paging = mode
     @page = 0
+    @no_body = false
   end
 
   def initialize(server)
@@ -78,6 +79,7 @@ class Transport
     @answer = nil
     @paging = ""
     @page = 0
+    @no_body = false
   end
 
   def connected?
@@ -102,8 +104,16 @@ class Transport
     result
   end
 
+  # Answers the next request with no response object, as an HTTP 202 or an
+  # empty body does (the transport then returns nil, as ruby-sdk's HTTP).
+  attr_accessor :no_body
+
   def send_request(request:)
-    exchange(request)
+    response = exchange(request)
+    return response unless @no_body
+
+    @no_body = false
+    nil
   end
 
   def send_notification(notification:)
@@ -361,6 +371,33 @@ rescue MCP::Client::ServerError => e
   puts "ServerError: " + e.message + " code=" + JSON.generate(e.code) + " data=" + JSON.generate(e.data)
 end
 
+puts "-- no response object (an HTTP 202 or empty body)"
+transport.no_body = true
+show "call_tool", client.call_tool(name: "plain")
+[["ping", 0], ["list_tools", 1], ["get_prompt", 2], ["read_resource", 3]].each do |pair|
+  transport.no_body = true
+  begin
+    case pair[1]
+    when 0 then client.ping
+    when 1 then client.list_tools
+    when 2 then client.get_prompt(name: "greeting")
+    else client.read_resource(uri: "file:///readme")
+    end
+    puts pair[0] + " returned"
+  rescue MCP::Client::ValidationError => e
+    puts pair[0] + " ValidationError: " + e.message
+  end
+end
+
+puts "-- answers to server requests"
+show "method_not_found", MCP::Client::Wire.method_not_found(JSON.parse('{"jsonrpc":"2.0","id":"s-1","method":"roots/list"}'))
+show "pong", MCP::Client::Wire.pong(JSON.parse('{"jsonrpc":"2.0","id":9,"method":"ping"}'))
+['{"jsonrpc":"2.0","id":1e400,"method":"ping"}', '{"jsonrpc":"2.0","id":null,"method":"ping"}',
+ '{"jsonrpc":"1.0","id":1,"method":"ping"}', '{"jsonrpc":"2.0","id":1.5,"method":"ping"}',
+ '{"jsonrpc":"2.0","id":[1],"method":"ping"}', '{"jsonrpc":"2.0","method":"ping"}'].each do |text|
+  puts text + " answerable: " + MCP::Client::Wire.answerable_ping?(JSON.parse(text)).to_s
+end
+
 puts "-- connect failures"
 fresh = Transport.new(server)
 other = MCP::Client.new(transport: fresh)
@@ -373,6 +410,15 @@ rescue MCP::Client::RequestHandlerError => e
 end
 puts other.connected?
 show "server_info", other.server_info
+['1e400', '5', '1.5', 'null', 'true', '{"a":"b"}', '[1e400]', '"2025-11-26"'].each do |version|
+  fresh.answer = '{"jsonrpc":"2.0","id":"<id>","result":{"protocolVersion":' + version + '}}'
+  begin
+    other.connect
+    puts "returned"
+  rescue MCP::Client::RequestHandlerError => e
+    puts "RequestHandlerError: " + e.message
+  end
+end
 fresh.answer = '{"jsonrpc":"2.0","id":"<id>","error":{"code":-32603,"message":"Internal error"}}'
 begin
   other.connect

@@ -176,14 +176,31 @@ module MCP
         message.key?("id") && J.shape(message["id"]) == J.shape(request["id"]) && message["id"] == request["id"]
       end
 
-      # A parsed value for a message: Ruby's `inspect` for nil, Strings and
-      # numbers, JSON for the rest.
+      # A parsed value as ruby-sdk's `inspect` writes it in a message: nil,
+      # quoted Strings, numbers (an out-of-range one, parsed as an infinite
+      # Float, is "Infinity"), true/false; an object or array is written as
+      # JSON, or as "{...}" / "[...]" when JSON cannot write it.
       def self.inspect_value(v)
         case v
+        when Time then v.to_s
+        when Hash then generate_or(v, "{...}")
+        when Array then generate_or(v, "[...]")
         when nil then "nil"
         when String then v.to_s.inspect
-        else JSON.generate(v)
+        when Float then v.to_f.to_s
+        when Integer then v.to_i.to_s
+        when true then "true"
+        when false then "false"
+        else "nil"
         end
+      end
+
+      # JSON for v, or `fallback` when JSON cannot write it (a non-finite
+      # Float inside).
+      def self.generate_or(v, fallback)
+        JSON.generate(v)
+      rescue StandardError
+        fallback
       end
     end
   end

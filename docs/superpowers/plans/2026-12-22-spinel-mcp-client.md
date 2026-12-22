@@ -4,7 +4,7 @@
 
 **Goal:** `MCP::Client` with stdio and Streamable HTTP transports, API-compatible with ruby-sdk 1.14.0's client for the 0.2.0 scope; release 0.2.0.
 
-**Architecture:** `MCP::Client` builds JSON-RPC requests and reads answers; it talks to a transport object through a three-method interface (below). `Client::Stdio` (IO.popen) and `Client::HTTP` (net/http) implement it. Tests drive the client against this package's own `MCP::Server`.
+**Architecture:** `MCP::Client` builds JSON-RPC requests and reads answers; it talks to a transport object through upstream's transport interface (below; the transport performs the handshake). `Client::Stdio` (IO.popen) and `Client::HTTP` (net/http) implement it. Tests drive the client against this package's own `MCP::Server`.
 
 **Tech Stack:** Spinel + CRuby, `spin test` snapshots, stdlib `json`, `net/http`, `uri`, `securerandom` (if Spinel has it).
 
@@ -23,27 +23,32 @@
 
 ## Transport interface (fixed here; Tasks 2 and 3 implement it)
 
-As upstream, the transport performs the `initialize` handshake in its own
+Upstream `lib/mcp/client/stdio.rb` and `lib/mcp/client/http.rb` are NORMATIVE
+for transport behaviour (order, messages, error_types, wire bytes); deliberate
+deviations are listed in the task-1 contract and go to the README. As
+upstream, the transport performs the `initialize` handshake in its own
 `connect`; `MCP::Client#connect` delegates to it, and `server_info`,
 `protocol_version` and `connected?` read the transport's. (Task 1 replaced the
-three-method block that stood here: upstream's transports differ.)
+three-method block that stood here.)
 
 ```ruby
 transport.connect(client_info: nil, protocol_version: nil, capabilities: {}) -> Hash
-    # InitializeResult; cached: a second call returns it without I/O. Built with
-    # MCP::Client::Wire.initialize_request / .initialize_result / .initialized_notification;
-    # failures raise MCP::Client::RequestHandlerError (Wire's messages), a modern version ArgumentError.
-transport.server_info -> Hash or nil          # nil before connect and after close
-transport.protocol_version -> String or nil   # server_info["protocolVersion"]
+    # InitializeResult, cached (no I/O when connected); built with MCP::Client::Wire.initialize_request /
+    # .initialize_result / .initialized_notification; failures -> RequestHandlerError (Wire's messages),
+    # a modern version -> ArgumentError before any I/O; HTTP sends initialized through send_request.
+transport.server_info -> Hash or nil
+transport.protocol_version -> String or nil
 transport.connected? -> true/false
-transport.send_request(request: Hash) -> Hash # the response whose "id" matches (MCP::Client::Wire.answers?);
-    # a server ping meanwhile is answered (Wire.pong); notifications skipped; other server requests:
-    # stdio skips them (upstream Stdio), HTTP answers Wire.method_not_found (upstream HTTP);
-    # transport failure / EOF / timeout / bad frame -> RequestHandlerError (upstream messages).
-transport.send_notification(notification: Hash) -> nil
+transport.send_request(request: Hash) -> Hash (HTTP: nil for 202 / empty body; the client copes)
+    # Stdio: RuntimeError before connect (upstream); matches by id (Wire.answers?), answers ping (Wire.pong),
+    #   skips other server requests and notifications; bad "jsonrpc" -> :internal_error.
+    # HTTP: no connected check; JSON body: no id check; SSE: skip other ids, accept null/absent id,
+    #   answer server ping (Wire.pong) and others (Wire.method_not_found) by POST; bad "jsonrpc" -> :parse_error;
+    #   statuses 400/401/403/404(+session: SessionExpiredError)/422/other mapped as upstream.
+transport.send_notification(notification: Hash) -> nil   # Stdio: start + connect first, as upstream
 transport.close -> nil
 ```
-The comments in `mcp/client.rb` and `mcp/client/wire.rb` carry the details.
+The comments in `mcp/client.rb` and `mcp/client/wire.rb` carry the helper details.
 
 ## Review Focus
 

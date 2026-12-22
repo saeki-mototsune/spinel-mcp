@@ -102,11 +102,47 @@ ValidationError: Response validation failed: missing or invalid `result`
 no result: []
 > {"jsonrpc":"2.0","id":"<id>","method":"ping"}
 ServerError: Server returned a malformed JSON-RPC error object code=null data=null
+-- no response object (an HTTP 202 or empty body)
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/call","params":{"name":"plain"}}
+call_tool: {}
+> {"jsonrpc":"2.0","id":"<id>","method":"ping"}
+ping ValidationError: Response validation failed: missing or invalid `result`
+> {"jsonrpc":"2.0","id":"<id>","method":"tools/list"}
+list_tools ValidationError: Response validation failed: missing or invalid `result`
+> {"jsonrpc":"2.0","id":"<id>","method":"prompts/get","params":{"name":"greeting"}}
+get_prompt ValidationError: Response validation failed: missing or invalid `result`
+> {"jsonrpc":"2.0","id":"<id>","method":"resources/read","params":{"uri":"file:///readme"}}
+read_resource ValidationError: Response validation failed: missing or invalid `result`
+-- answers to server requests
+method_not_found: {"jsonrpc":"2.0","id":"s-1","error":{"code":-32601,"message":"Method not found: roots/list"}}
+pong: {"jsonrpc":"2.0","id":9,"result":{}}
+{"jsonrpc":"2.0","id":1e400,"method":"ping"} answerable: false
+{"jsonrpc":"2.0","id":null,"method":"ping"} answerable: false
+{"jsonrpc":"1.0","id":1,"method":"ping"} answerable: false
+{"jsonrpc":"2.0","id":1.5,"method":"ping"} answerable: true
+{"jsonrpc":"2.0","id":[1],"method":"ping"} answerable: false
+{"jsonrpc":"2.0","method":"ping"} answerable: false
 -- connect failures
 > {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"roots":{"listChanged":true}},"clientInfo":{"name":"mine","version":"1.0"}}}
 RequestHandlerError: Server initialization failed: unsupported protocol version "1999-01-01" {"method":"initialize"}
 false
 server_info: null
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version Infinity
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version 5
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version 1.5
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version nil
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version true
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version {"a":"b"}
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version [...]
+> {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
+RequestHandlerError: Server initialization failed: unsupported protocol version "2025-11-26"
 > {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}
 RequestHandlerError: Server initialization failed: Internal error
 > {"jsonrpc":"2.0","id":"<id>","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-ruby-client","version":"<MCP::VERSION>"}}}

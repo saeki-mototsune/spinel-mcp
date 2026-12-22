@@ -7,3 +7,6 @@ end
 
 require_relative "mcp/j"
 require_relative "mcp/args"
+require_relative "mcp/string_utils"
+require_relative "mcp/content"
+require_relative "mcp/tool"

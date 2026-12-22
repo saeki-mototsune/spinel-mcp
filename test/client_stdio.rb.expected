@@ -7,6 +7,8 @@ arguments
   #<MCP::Client::Stdio command="srv" args=2 env=["API_KEY"] started=false>
   command=srv args=2 connected=false
   server_info=nil protocol_version=nil
+  #<MCP::Client::Stdio command="true" args=0 env=[] started=false> args=0
+  started without arguments: #<MCP::Client::Stdio command="true" args=0 env=[] started=true>
 a real server
   MCP::Client#connect must be called before sending requests.
   2025-11-25 {"name":"stdio-test","version":"1.0"}

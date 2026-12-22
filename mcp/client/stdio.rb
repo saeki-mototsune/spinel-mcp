@@ -40,7 +40,8 @@ module MCP
         end
 
         @command = command
-        @args = args
+        # ruby-sdk's `*@args` takes nil for no arguments.
+        @args = args.nil? ? [] : args
         @env = env
         @inherit_env = inherit_env
         # 0.0 stands for "no timeout".

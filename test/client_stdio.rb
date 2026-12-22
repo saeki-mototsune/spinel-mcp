@@ -160,6 +160,12 @@ puts "  " + secret.inspect
 puts "  command=" + secret.command + " args=" + secret.args.length.to_s + " connected=" + secret.connected?.to_s
 puts "  server_info=" + secret.server_info.inspect + " protocol_version=" + secret.protocol_version.inspect
 secret.close
+# As ruby-sdk's, `args: nil` stands for no arguments.
+no_args = MCP::Client::Stdio.new(command: "true", args: nil)
+puts "  " + no_args.inspect + " args=" + no_args.args.length.to_s
+no_args.start
+puts "  started without arguments: " + no_args.inspect
+no_args.close
 
 puts "a real server"
 ENV["MCP_PARENT"] = "from-parent"

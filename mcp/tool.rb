@@ -4,6 +4,7 @@ require_relative "string_utils"
 require_relative "string_keys"
 require_relative "tool/annotations"
 require_relative "tool/schema_check"
+require_relative "tool/schema"
 require_relative "tool/response"
 require_relative "tool/defined"
 

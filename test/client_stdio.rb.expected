@@ -64,8 +64,17 @@ spawn failures
   connected=false
   spawn: Failed to spawn server process: Permission denied - ./README.md [internal_error] {}
   connected=false
+  nul: Failed to spawn server process: string contains null byte [internal_error] {}
+  nul: Failed to spawn server process: string contains null byte [internal_error] {}
+  nul: Failed to spawn server process: string contains null byte [internal_error] {}
 close from another thread ends a waiting request
   silent: Transport closed while waiting for server response [internal_error] {"method":"silent","params":null}
+close fails the request in flight and the one queued behind it
+  silent: Transport closed while waiting for server response {"method":"silent","params":null}
+  after: Transport closed while waiting for server response {"method":"after","params":null}
+  silent: Transport closed while waiting for server response {"method":"silent","params":null}
+  after: Transport closed while waiting for server response {"method":"after","params":null}
+  after: {"read":"after"}
 close ends a server that will not exit
   lingering: other closed at once=true waited 2s
   stubborn: other closed at once=true waited 4s

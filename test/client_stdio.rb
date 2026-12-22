@@ -133,6 +133,13 @@ def report(label, e)
   puts "  " + label + ": " + e.message + " [" + e.error_type.to_s + "] " + JSON.generate(e.request)
 end
 
+def outcome(transport, method)
+  response = transport.send_request(request: message(method, "id-" + method))
+  method + ": " + JSON.generate(response["result"])
+rescue MCP::Client::RequestHandlerError => e
+  method + ": " + e.message + " " + JSON.generate(e.request)
+end
+
 def clock
   Process.clock_gettime(Process::CLOCK_MONOTONIC)
 end
@@ -325,6 +332,16 @@ puts "spawn failures"
   t.close
 end
 
+[["ruby", ["a\0b"], nil], ["ru\0by", [], nil], ["ruby", [], { "A" => "b\0c" }]].each do |command, args, env|
+  nul = MCP::Client::Stdio.new(command: command, args: args, env: env)
+  begin
+    nul.start
+  rescue MCP::Client::RequestHandlerError => e
+    report("nul", e)
+  end
+  nul.close
+end
+
 puts "close from another thread ends a waiting request"
 waiting = fake
 waiting.connect
@@ -335,6 +352,24 @@ end
 sleep 0.5
 waiting.close
 thread.join
+
+puts "close fails the request in flight and the one queued behind it"
+# The second round connects again at once: the queued request must not reach
+# the new server process.
+[false, true].each do |reconnect|
+  shared = fake
+  shared.connect
+  in_flight = Thread.new { outcome(shared, "silent") }
+  sleep 0.3
+  queued = Thread.new { outcome(shared, "after") }
+  sleep 0.3
+  shared.close
+  shared.connect if reconnect
+  puts "  " + in_flight.value
+  puts "  " + queued.value
+  call(shared, "after") if reconnect
+  shared.close
+end
 
 puts "close ends a server that will not exit"
 ["lingering", "stubborn"].each do |mode|

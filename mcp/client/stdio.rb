@@ -77,7 +77,7 @@ module MCP
 
         request = Wire.initialize_request(client_info, protocol_version, capabilities)
         start unless @started
-        result = Wire.initialize_result(exchange(request))
+        result = Wire.initialize_result(exchange(request, @generation))
         write(Wire.initialized_notification)
         @server_info = result
         @initialized = true
@@ -99,9 +99,11 @@ module MCP
       # Writes `request` and returns the response with its id. A `ping` from
       # the server is answered meanwhile; anything else it sends is skipped.
       def send_request(request:)
+        # Read first: a `close` from here on fails this request.
+        generation = @generation
         raise "MCP::Client#connect must be called before sending requests." unless connected?
 
-        exchange(request)
+        exchange(request, generation)
       end
 
       # Writes a notification, connecting first if needed.
@@ -123,19 +125,24 @@ module MCP
         end
         @env&.each { |key, value| spawn_env[key] = value }
 
-        child_in, stdin = IO.pipe
-        stdout, child_out = IO.pipe
+        child_in = nil
+        stdin = nil
+        stdout = nil
+        child_out = nil
         begin
+          reject_nul!(spawn_env)
+          child_in, stdin = IO.pipe
+          stdout, child_out = IO.pipe
           @pid = Process.spawn(spawn_env, @command, *@args,
                                in: child_in, out: child_out, err: File::NULL, unsetenv_others: !@inherit_env)
-        rescue SystemCallError => e
-          stdin.close
-          stdout.close
+        rescue StandardError => e
+          close_stream(stdin)
+          close_stream(stdout)
           raise RequestHandlerError.new("Failed to spawn server process: " + e.message, J.empty_hash,
                                         original_error: e)
         ensure
-          child_in.close
-          child_out.close
+          close_stream(child_in)
+          close_stream(child_out)
         end
         stdin.sync = true
         @stdin = stdin
@@ -170,6 +177,17 @@ module MCP
       end
 
       private
+
+      # CRuby's spawn refuses a NUL byte; Spinel's would cut the string there.
+      def reject_nul!(spawn_env)
+        strings = [@command.to_s]
+        @args.each { |arg| strings << arg.to_s }
+        spawn_env.each do |key, value|
+          strings << key.to_s
+          strings << value.to_s
+        end
+        raise ArgumentError, "string contains null byte" if strings.any? { |string| string.include?("\0") }
+      end
 
       def close_stream(stream)
         stream&.close
@@ -217,6 +235,11 @@ module MCP
         raise failure("Server process has exited", J.empty_hash) unless running?
       end
 
+      # Fails a request made before the latest `close`.
+      def ensure_open!(info, generation)
+        raise failure("Transport closed while waiting for server response", info) if generation != @generation
+      end
+
       def write(message)
         @write_mutex.synchronize do
           ensure_running!
@@ -232,19 +255,29 @@ module MCP
       end
 
       # Writes a request and reads frames until the one that answers it.
-      def exchange(request)
+      # `generation` is the caller's, from before it waits for its turn: a
+      # request queued when `close` runs is never written, not even to the
+      # server of a later `connect`.
+      def exchange(request, generation)
         info = Wire.request_info(request["method"], request["params"])
         @exchange_mutex.synchronize do
-          generation = @generation
+          ensure_open!(info, generation)
           write(request)
           deadline = @read_timeout > 0.0 ? monotonic + @read_timeout : 0.0
           response = J.null
           loop do
-            raise failure("Transport closed while waiting for server response", info) if generation != @generation
-
-            ensure_running!
+            # `close` makes the server exit, which must not be reported as
+            # the server's own doing: look again after each such finding.
+            ensure_open!(info, generation)
+            unless running?
+              ensure_open!(info, generation)
+              raise failure("Server process has exited", J.empty_hash)
+            end
             line = read_line(info, deadline, generation)
-            raise failure("Server process closed stdout unexpectedly", info) if line.empty?
+            if line.empty?
+              ensure_open!(info, generation)
+              raise failure("Server process closed stdout unexpectedly", info)
+            end
 
             frame = parse_frame(line, info)
             if Wire.server_request?(frame)
@@ -285,7 +318,7 @@ module MCP
       def read_line(info, deadline, generation)
         offset = 0
         loop do
-          raise failure("Transport closed while waiting for server response", info) if generation != @generation
+          ensure_open!(info, generation)
 
           wait = READ_SLICE
           if deadline > 0.0

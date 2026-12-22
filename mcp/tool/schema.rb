@@ -108,8 +108,10 @@ module MCP
         return node unless J.shape(schema) == "object"
 
         s = J.obj(schema)
-        evaluated = [String.new]
-        evaluated.pop
+        # The names properties and patternProperties checked, for
+        # additionalProperties: a Hash, so a lookup stays O(1).
+        evaluated = { String.new => true }
+        evaluated.clear
         prefix_count = -1
         KEYWORDS.each do |k|
           next unless s.key?(k)
@@ -323,7 +325,7 @@ module MCP
         J.obj(kw).each do |name, sub|
           next unless obj.key?(name)
 
-          evaluated << name
+          evaluated[name] = true
           r = check_schema(sub, obj[name], join(loc, name), root, fresh_chain, false)
           node.adopt(r)
         end
@@ -339,7 +341,7 @@ module MCP
           obj.each do |name, v|
             next unless matches?(pattern, name)
 
-            evaluated << name
+            evaluated[name] = true
             r = check_schema(sub, v, join(loc, name), root, fresh_chain, false)
             node.adopt(r)
           end
@@ -352,7 +354,7 @@ module MCP
 
         node = Node.new(true, String.new, false)
         J.obj(value).each do |name, v|
-          next if evaluated.include?(name)
+          next if evaluated.key?(name)
 
           r = check_schema(kw, v, join(loc, name), root, fresh_chain, true)
           node.adopt(r)
